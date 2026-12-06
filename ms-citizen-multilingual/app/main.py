@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .assistant_router import router as assistant_router
+from .auth_router import router as auth_router
 from .config import get_settings
 from .container import get_container
 from .notifications_router import router as notifications_router
@@ -40,7 +41,7 @@ app.add_middleware(
     allow_origins=settings.allowed_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "Accept", "X-Request-ID"],
+    allow_headers=["Content-Type", "Accept", "Authorization", "X-Request-ID"],
 )
 
 
@@ -77,6 +78,7 @@ async def unhandled_exception_handler(_: Request, __: Exception) -> JSONResponse
 
 
 app.include_router(router)
+app.include_router(auth_router)
 app.include_router(assistant_router)
 app.include_router(notifications_router)
 

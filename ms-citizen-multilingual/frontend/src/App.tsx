@@ -1,5 +1,7 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { citizenApi, type CitizenAlert, type CitizenPharmacy } from "./api/citizenApi";
 import PharmacyMap, { type PharmacyMapItem } from "./components/PharmacyMap";
+import { useAlerts, usePharmacies } from "./hooks/useCitizenData";
 
 type Language = "fr" | "ar" | "darija" | "zgh";
 type View = "home" | "alerts" | "pharmacies";
@@ -17,6 +19,7 @@ type Copy = {
   sourceSoonText: string; assistantOnline: string; assistantTitle: string; assistantGreeting: string;
   assistantHelp: string; assistantPlaceholder: string; assistantDisclaimer: string; send: string; help: string;
   sourcesLabel: string;
+  liveData: string; syncing: string;
   footerSources: string; alertsData: { level: string; location: string; title: string; text: string; color: string }[];
 };
 
@@ -40,7 +43,7 @@ const translations: Record<Language, Copy> = {
     assistantOnline: "● En ligne", assistantTitle: "Assistant citoyen", assistantGreeting: "Bonjour 👋",
     assistantHelp: "Je peux vous aider avec les alertes, les pharmacies et l'orientation générale.",
     assistantPlaceholder: "Posez votre question", assistantDisclaimer: "Information générale uniquement.",
-    send: "Envoyer →", help: "Besoin d'aide ?", sourcesLabel: "Sources citées", footerSources: "Information publique · Sources validées",
+    send: "Envoyer →", help: "Besoin d'aide ?", sourcesLabel: "Sources citées", liveData: "Données synchronisées", syncing: "Synchronisation…", footerSources: "Information publique · Sources validées",
     alertsData: [
       { level: "Important", location: "Tétouan · Tanger-Tétouan-Al Hoceïma", title: "Rappel de prévention saisonnière", text: "Retrouvez les recommandations officielles et les points de santé proches de chez vous.", color: "amber" },
       { level: "Information", location: "Al Hoceïma · Rif", title: "Information de santé publique", text: "Une nouvelle information validée est disponible pour les citoyens de la province.", color: "blue" },
@@ -66,7 +69,7 @@ const translations: Record<Language, Copy> = {
     assistantOnline: "● متصل", assistantTitle: "المساعد المواطن", assistantGreeting: "مرحباً 👋",
     assistantHelp: "يمكنني مساعدتك في التنبيهات والصيدليات والتوجيه العام.",
     assistantPlaceholder: "اكتب سؤالك", assistantDisclaimer: "معلومات عامة فقط.",
-    send: "إرسال ←", help: "هل تحتاج إلى مساعدة؟", sourcesLabel: "المصادر", footerSources: "معلومات عمومية · مصادر موثوقة",
+    send: "إرسال ←", help: "هل تحتاج إلى مساعدة؟", sourcesLabel: "المصادر", liveData: "بيانات متزامنة", syncing: "جاري التحديث…", footerSources: "معلومات عمومية · مصادر موثوقة",
     alertsData: [
       { level: "مهم", location: "تطوان · طنجة-تطوان-الحسيمة", title: "تذكير بالوقاية الموسمية", text: "اطلع على التوصيات الرسمية ونقط الصحة القريبة منك.", color: "amber" },
       { level: "معلومة", location: "الحسيمة · الريف", title: "معلومة صحية عمومية", text: "معلومة جديدة مصادق عليها متاحة لسكان الإقليم.", color: "blue" },
@@ -92,7 +95,7 @@ const translations: Record<Language, Copy> = {
     assistantOnline: "● خدام", assistantTitle: "المساعد المواطن", assistantGreeting: "سلام 👋",
     assistantHelp: "نقدر نعاونك فالتنبيهات والصيدليات والتوجيه العام.",
     assistantPlaceholder: "كتب سؤالك", assistantDisclaimer: "غير معلومات عامة.",
-    send: "صيفط ←", help: "محتاج المساعدة؟", sourcesLabel: "المصادر", footerSources: "معلومات عمومية · مصادر موثوقة",
+    send: "صيفط ←", help: "محتاج المساعدة؟", sourcesLabel: "المصادر", liveData: "بيانات متزامنة", syncing: "كيحدّث…", footerSources: "معلومات عمومية · مصادر موثوقة",
     alertsData: [
       { level: "مهم", location: "تطوان · طنجة-تطوان-الحسيمة", title: "تذكير بالوقاية الموسمية", text: "شوف التوصيات الرسمية ونقط الصحة اللي قريبين ليك.", color: "amber" },
       { level: "معلومة", location: "الحسيمة · الريف", title: "معلومة صحية عمومية", text: "كاينة معلومة جديدة ومصادق عليها لسكان الإقليم.", color: "blue" },
@@ -118,7 +121,7 @@ const translations: Record<Language, Copy> = {
     assistantOnline: "● ⵉⵏⵏⴰ", assistantTitle: "ⴰⵎⵙⵙⵏ ⵏ ⵓⵎⴰⵔⴰ", assistantGreeting: "ⴰⵣⵓⵍ 👋",
     assistantHelp: "ⵣⵎⵔⵖ ⴰⴷ ⴽ ⵙⵙⵏⵖ ⵉⵙⵍⴰⵏ، ⵜⵉⵎⵙⵙⵉⵔⵉⵏ ⴷ ⵓⵙⵏⴰⵡ ⴰⵎⴰⵜⴰ.",
     assistantPlaceholder: "ⴰⵔ ⵙⵙⵏⵇ ⵙⵇⵙⴰ", assistantDisclaimer: "ⵉⵙⵍⴰⵏ ⵉⵎⴰⵜⴰ ⵖⴰⵙ.",
-    send: "ⴰⵣⵏ →", help: "ⵜⵃⵡⴰⵊⴷ ⴰⵙⵏⴰⵡ?", sourcesLabel: "ⵉⵙⵏⴰⵙⵏ", footerSources: "ⵉⵙⵍⴰⵏ ⵉⵎⴰⵣⵉⵖⵏ · ⵉⵙⵏⴰⵙⵏ ⵉⵙⵙⵏⵔⴰⵏ",
+    send: "ⴰⵣⵏ →", help: "ⵜⵃⵡⴰⵊⴷ ⴰⵙⵏⴰⵡ?", sourcesLabel: "ⵉⵙⵏⴰⵙⵏ", liveData: "ⵉⵙⴼⴽⴰ ⵎⵙⴰⵙⴰⵏⵏ", syncing: "ⴰⵙⵙⵏⴼⵍ…", footerSources: "ⵉⵙⵍⴰⵏ ⵉⵎⴰⵣⵉⵖⵏ · ⵉⵙⵏⴰⵙⵏ ⵉⵙⵙⵏⵔⴰⵏ",
     alertsData: [
       { level: "ⵉⵎⵇⵔⴰⵏ", location: "ⵜⵉⵟⵡⴰⵏ · ⵜⴰⵏⵊⴰ-ⵜⵉⵟⵡⴰⵏ-ⵍⵃⵓⵙⵉⵎⴰ", title: "ⴰⵙⵎⵏⵉⴷ ⵏ ⵓⵙⵏⴰⵡ ⵏ ⵓⵙⵎⴰⵏ", text: "ⵙⵙⵏ ⵉⵙⵏⴰⵙⵏ ⵉⵎⵣⵡⴰⵔⴰ ⴷ ⵉⵙⵏⴰⵙⵏ ⵉⵇⵔⵉⴱⵏ.", color: "amber" },
       { level: "ⵉⵙⵍ", location: "ⵍⵃⵓⵙⵉⵎⴰ · ⵔⵉⴼ", title: "ⵉⵙⵍ ⵏ ⵜⵏⵎⵎⵉⵔⵜ", text: "ⵉⵍⵍⴰ ⵉⵙⵍ ⴰⵎⴰⵢⵏⵓ ⵉⵜⵜⵡⴰⵙⵏⵔⴰⵏ ⵉ ⵉⵎⵏⵣⵡⴰⵏ.", color: "blue" },
@@ -133,6 +136,40 @@ const pharmacyData: PharmacyMapItem[] = [
   { id: "PH-DEMO-03", name: "Pharmacie Rif Santé", city: "Martil", area: "Corniche", distance: "7,4 km", open: false, medicines: ["Amoxicilline", "Vitamine D"], latitude: 35.6169, longitude: -5.2752 },
   { id: "PH-DEMO-04", name: "Pharmacie Ibn Sina", city: "M'diq", area: "Centre", distance: "13,2 km", open: true, medicines: ["Vitamine D", "Paracétamol"], latitude: 35.6852, longitude: -5.3236 }
 ];
+
+const fallbackPharmacies: CitizenPharmacy[] = pharmacyData.map((pharmacy) => ({
+  pharmacy_id: pharmacy.id,
+  name: pharmacy.name,
+  address: `${pharmacy.area}, ${pharmacy.city}`,
+  province_code: pharmacy.city,
+  latitude: pharmacy.latitude,
+  longitude: pharmacy.longitude,
+  is_on_duty: pharmacy.open,
+}));
+
+function pharmacyToMapItem(pharmacy: CitizenPharmacy): PharmacyMapItem {
+  const addressParts = pharmacy.address.split(",").map((part) => part.trim()).filter(Boolean);
+  const city = pharmacy.province_code || addressParts.at(-1) || "Maroc";
+  const area = addressParts.length > 1 ? addressParts.slice(0, -1).join(", ") : pharmacy.address;
+  return {
+    id: pharmacy.pharmacy_id,
+    name: pharmacy.name,
+    city,
+    area,
+    distance: "—",
+    open: pharmacy.is_on_duty,
+    medicines: [],
+    latitude: pharmacy.latitude ?? 35.5713,
+    longitude: pharmacy.longitude ?? -5.3724,
+  };
+}
+
+function apiAlertToCard(alert: CitizenAlert, index: number) {
+  const color = alert.severity.toLowerCase().includes("critical") || alert.severity.toLowerCase().includes("high") || alert.severity.toLowerCase().includes("important")
+    ? "amber"
+    : index % 2 === 0 ? "blue" : "mint";
+  return { level: alert.severity, location: alert.province_code ?? "Toutes les provinces", title: alert.title, text: alert.message, color } as const;
+}
 
 export default function App() {
   const [language, setLanguage] = useState<Language>("fr");
@@ -150,8 +187,7 @@ export default function App() {
     if (!message.trim()) return;
     setLoading(true);
     try {
-      const response = await fetch("/api/v1/citizen/assistant/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, language }) });
-      const data = await response.json();
+      const data = await citizenApi.chat(message, language);
       setReply(data.message ?? t.assistantHelp);
       setSources(Array.isArray(data.sources) ? data.sources : []);
     } catch { setReply(t.sourceSoonText); setSources([]); } finally { setLoading(false); }
@@ -161,7 +197,7 @@ export default function App() {
   return <main className="app" dir={rtl ? "rtl" : "ltr"}>
     <header className="topbar"><button className="brand" onClick={() => navigate("home")} aria-label="Maroc Smart Health Nation accueil"><span className="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 34S7 26 7 16a7 7 0 0 1 13-4 7 7 0 0 1 13 4c0 10-13 18-13 18Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M20 11v12M14 17h12" stroke="#efb957" strokeWidth="2.4" strokeLinecap="round"/></svg></span><span>MAROC SMART<br /><b>HEALTH NATION</b></span></button><nav className="desktop-nav" aria-label="Navigation principale"><button className={view === "home" ? "active" : ""} aria-current={view === "home" ? "page" : undefined} onClick={() => navigate("home")}>{t.home}</button><button className={view === "alerts" ? "active" : ""} aria-current={view === "alerts" ? "page" : undefined} onClick={() => navigate("alerts")}>{t.alerts}</button><button className={view === "pharmacies" ? "active" : ""} aria-current={view === "pharmacies" ? "page" : undefined} onClick={() => navigate("pharmacies")}>{t.pharmacies}</button></nav><select value={language} onChange={(event) => setLanguage(event.target.value as Language)} aria-label="Choisir la langue"><option value="fr">Français</option><option value="ar">العربية</option><option value="darija">Darija</option><option value="zgh">ⵜⴰⵎⴰⵣⵉⵖⵜ</option></select></header>
     {view === "home" && <Home t={t} navigate={navigate} onOpenAssistant={() => setAssistantOpen(true)} />}
-    {view === "alerts" && <Alerts t={t} />}
+    {view === "alerts" && <Alerts t={t} language={language} />}
     {view === "pharmacies" && <Pharmacies t={t} />}
     <AssistantWidget open={assistantOpen} setOpen={setAssistantOpen} t={t} message={message} setMessage={setMessage} reply={reply} sources={sources} loading={loading} submit={submit} />
     <footer><span>MAROC SMART HEALTH NATION</span><span>{t.footerSources}</span></footer>
@@ -172,14 +208,31 @@ function Home({ t, navigate, onOpenAssistant }: { t: Copy; navigate: (view: View
   return <><section className="hero"><div className="hero-copy"><p className="eyebrow">{t.heroEyebrow}</p><h1>{t.heroTitle}</h1><p className="hero-subtitle">{t.heroSubtitle}</p><div className="hero-actions"><button className="primary" onClick={() => navigate("alerts")}>{t.viewAlerts} <span>→</span></button><button className="text-button" onClick={onOpenAssistant}>{t.talkAssistant} <span>↗</span></button></div></div><div className="hero-art" aria-label={t.heroTitle}><img src="/hero-citizen.png" alt="Citoyenne devant une pharmacie au Maroc" /><div className="hero-image-overlay" /><div className="hero-image-badge"><span>✦</span><div><b>Smart Health</b><small>À votre écoute</small></div></div></div></section><section className="section intro"><div><p className="eyebrow">{t.featuredEyebrow}</p><h2>{t.featuredTitle}</h2></div><button className="outline" onClick={() => navigate("alerts")}>{t.allAlerts} →</button></section><section className="alert-grid">{t.alertsData.map((alert) => <article className={`alert-card ${alert.color}`} key={alert.title}><span className="pill">{alert.level}</span><p className="location">{alert.location}</p><h3>{alert.title}</h3><p>{alert.text}</p><button onClick={() => navigate("alerts")}>{t.allAlerts} <span>↗</span></button></article>)}</section><section className="section feature-strip"><div><span className="feature-icon">⌖</span><h3>{t.featureNearTitle}</h3><p>{t.featureNearText}</p></div><div><span className="feature-icon">✦</span><h3>{t.featureLanguageTitle}</h3><p>{t.featureLanguageText}</p></div><div><span className="feature-icon">◌</span><h3>{t.featureAssistantTitle}</h3><p>{t.featureAssistantText}</p></div></section></>;
 }
 
-function Alerts({ t }: { t: Copy }) { return <section className="page"><p className="eyebrow">{t.publicInfo}</p><h1>{t.alertsTitle}</h1><p className="lead">{t.alertsLead}</p><div className="filters"><button className="filter-active">{t.allProvinces}</button><button>{t.regionNorth}</button><button>{t.regionCenter}</button></div><div className="alert-list">{t.alertsData.map((alert) => <article className={`list-card ${alert.color}`} key={alert.title}><div className="list-icon">!</div><div><span className="pill">{alert.level}</span><p className="location">{alert.location}</p><h2>{alert.title}</h2><p>{alert.text}</p></div><span className="arrow">↗</span></article>)}</div></section>; }
+function Alerts({ t, language }: { t: Copy; language: Language }) {
+  const fallback = useMemo<CitizenAlert[]>(() => t.alertsData.map((alert, index) => ({
+    alert_id: `demo-alert-${index}`,
+    title: alert.title,
+    message: alert.text,
+    language,
+    province_code: alert.location,
+    severity: alert.level,
+    published_at: new Date().toISOString(),
+  })), [t]);
+  const alertsState = useAlerts(language, fallback);
+  const alerts = alertsState.data.map(apiAlertToCard);
+
+  return <section className="page"><p className="eyebrow">{t.publicInfo}</p><div className="page-title-row"><div><h1>{t.alertsTitle}</h1><p className="lead">{t.alertsLead}</p></div><span className={alertsState.source === "api" ? "data-badge live" : "data-badge"}>{alertsState.loading ? t.syncing : alertsState.source === "api" ? t.liveData : t.demoData}</span></div><div className="filters"><button className="filter-active">{t.allProvinces}</button><button>{t.regionNorth}</button><button>{t.regionCenter}</button></div><div className="alert-list">{alerts.map((alert) => <article className={`list-card ${alert.color}`} key={`${alert.title}-${alert.location}`}><div className="list-icon">!</div><div><span className="pill">{alert.level}</span><p className="location">{alert.location}</p><h2>{alert.title}</h2><p>{alert.text}</p></div><span className="arrow">↗</span></article>)}</div></section>;
+}
 
 function Pharmacies({ t }: { t: Copy }) {
   const [query, setQuery] = useState(""); const [city, setCity] = useState(t.allCities); const [medicine, setMedicine] = useState(t.allMedicines); const [openOnly, setOpenOnly] = useState(false); const [selectedId, setSelectedId] = useState(pharmacyData[0].id);
   useEffect(() => { setCity(t.allCities); setMedicine(t.allMedicines); }, [t]);
-  const pharmacies = pharmacyData.filter((pharmacy) => { const search = query.toLowerCase(); return (!search || `${pharmacy.name} ${pharmacy.city} ${pharmacy.area}`.toLowerCase().includes(search)) && (city === t.allCities || pharmacy.city === city) && (medicine === t.allMedicines || pharmacy.medicines.includes(medicine)) && (!openOnly || pharmacy.open); });
-  const selected = pharmacyData.find((pharmacy) => pharmacy.id === selectedId) ?? pharmacies[0];
-  return <section className="map-page"><div className="map-heading"><div><p className="eyebrow">{t.orientation}</p><h1>{t.pharmaciesTitle}</h1><p>{t.pharmaciesLead}</p></div><span className="demo-badge">{t.demoData}</span></div><div className="map-search"><span className="search-icon">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.searchPlaceholder} /><span className="search-divider" /><select value={city} onChange={(event) => setCity(event.target.value)}><option>{t.allCities}</option><option>Tétouan</option><option>Martil</option><option>M'diq</option></select><select value={medicine} onChange={(event) => setMedicine(event.target.value)}><option>{t.allMedicines}</option><option>Paracétamol</option><option>Amoxicilline</option><option>Insuline</option><option>Vitamine D</option></select><button className={openOnly ? "filter-toggle selected" : "filter-toggle"} onClick={() => setOpenOnly(!openOnly)}>{t.openNow}</button></div><div className="map-layout"><aside className="pharmacy-results"><div className="results-header"><b>{pharmacies.length} {t.results}</b><span>{t.sortDistance}</span></div>{pharmacies.map((pharmacy) => <button className={selected?.id === pharmacy.id ? "pharmacy-result selected" : "pharmacy-result"} key={pharmacy.id} onClick={() => setSelectedId(pharmacy.id)}><div className="pharmacy-photo">✚</div><div className="pharmacy-content"><div className="result-top"><b>{pharmacy.name}</b><span>{pharmacy.distance}</span></div><p>{pharmacy.area}, {pharmacy.city}</p><span className={pharmacy.open ? "open-status" : "closed-status"}>{pharmacy.open ? t.open : t.closed}</span><small>{pharmacy.medicines.slice(0, 2).join(" · ")}</small></div></button>)}{pharmacies.length === 0 && <div className="no-results"><span>⌖</span><b>{t.sourceSoon}</b><p>{t.sourceSoonText}</p></div>}</aside><PharmacyMap pharmacies={pharmacies} selectedId={selected?.id} onSelect={setSelectedId} openLabel={t.open} closedLabel={t.closed} /><div className="map-visual" aria-hidden="true"><div className="map-grid-lines" /></div></div></section>;
+  const apiParams = useMemo(() => ({ onDuty: openOnly }), [openOnly]);
+  const pharmaciesState = usePharmacies(apiParams, fallbackPharmacies);
+  const sourcePharmacies = pharmaciesState.data.map(pharmacyToMapItem);
+  const pharmacies = sourcePharmacies.filter((pharmacy) => { const search = query.toLowerCase(); return (!search || `${pharmacy.name} ${pharmacy.city} ${pharmacy.area}`.toLowerCase().includes(search)) && (city === t.allCities || pharmacy.city === city) && (medicine === t.allMedicines || pharmacy.medicines.includes(medicine)) && (!openOnly || pharmacy.open); });
+  const selected = pharmacies.find((pharmacy) => pharmacy.id === selectedId) ?? pharmacies[0];
+  return <section className="map-page"><div className="map-heading"><div><p className="eyebrow">{t.orientation}</p><div className="page-title-row"><div><h1>{t.pharmaciesTitle}</h1><p>{t.pharmaciesLead}</p></div><span className={pharmaciesState.source === "api" ? "data-badge live" : "data-badge"}>{pharmaciesState.loading ? t.syncing : pharmaciesState.source === "api" ? t.liveData : t.demoData}</span></div></div></div><div className="map-search"><span className="search-icon">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.searchPlaceholder} /><span className="search-divider" /><select value={city} onChange={(event) => setCity(event.target.value)}><option>{t.allCities}</option><option>Tétouan</option><option>Martil</option><option>M'diq</option></select><select value={medicine} onChange={(event) => setMedicine(event.target.value)}><option>{t.allMedicines}</option><option>Paracétamol</option><option>Amoxicilline</option><option>Insuline</option><option>Vitamine D</option></select><button className={openOnly ? "filter-toggle selected" : "filter-toggle"} onClick={() => setOpenOnly(!openOnly)}>{t.openNow}</button></div><div className="map-layout"><aside className="pharmacy-results"><div className="results-header"><b>{pharmacies.length} {t.results}</b><span>{t.sortDistance}</span></div>{pharmacies.map((pharmacy) => <button className={selected?.id === pharmacy.id ? "pharmacy-result selected" : "pharmacy-result"} key={pharmacy.id} onClick={() => setSelectedId(pharmacy.id)}><div className="pharmacy-photo">✚</div><div className="pharmacy-content"><div className="result-top"><b>{pharmacy.name}</b><span>{pharmacy.distance}</span></div><p>{pharmacy.area}, {pharmacy.city}</p><span className={pharmacy.open ? "open-status" : "closed-status"}>{pharmacy.open ? t.open : t.closed}</span><small>{pharmacy.medicines.slice(0, 2).join(" · ")}</small></div></button>)}{pharmacies.length === 0 && <div className="no-results"><span>⌖</span><b>{t.sourceSoon}</b><p>{t.sourceSoonText}</p></div>}</aside><PharmacyMap pharmacies={pharmacies} selectedId={selected?.id} onSelect={setSelectedId} openLabel={t.open} closedLabel={t.closed} /><div className="map-visual" aria-hidden="true"><div className="map-grid-lines" /></div></div></section>;
 }
 
 function AssistantWidget({ open, setOpen, t, message, setMessage, reply, sources, loading, submit }: { open: boolean; setOpen: (value: boolean) => void; t: Copy; message: string; setMessage: (value: string) => void; reply: string; sources: AssistantSource[]; loading: boolean; submit: (event: FormEvent) => void }) {

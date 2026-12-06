@@ -27,6 +27,15 @@ class Settings(BaseSettings):
 
     database_url: str | None = None
 
+    # G1 identity service / gateway contract.
+    identity_issuer: str = "http://localhost:8001"
+    identity_jwks_url: str = "http://localhost:8001/oauth2/jwks"
+    auth_gateway_url: str = "http://localhost:8080"
+    auth_client_id: str = "platform-dev-client"
+    auth_redirect_uri: str = "http://localhost:5173/auth/callback"
+    auth_scope: str = "openid"
+    jwt_audience: str = "platform-api"
+
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
     )

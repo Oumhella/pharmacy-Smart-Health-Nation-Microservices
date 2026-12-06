@@ -27,6 +27,7 @@ py -3.13 -m venv .venv
 
 Sans `DATABASE_URL`, le service utilise des stores mémoire : tests et démo
 fonctionnent hors ligne. Documentation OpenAPI : `http://localhost:8005/docs`.
+Le contrat versionné est disponible dans [`docs/openapi.yaml`](docs/openapi.yaml).
 Portail frontend : `http://localhost:5173`.
 
 ## Démarrage Docker
@@ -54,10 +55,21 @@ retombe sur la mémoire avec un avertissement dans les logs.
 | POST | `/api/v1/citizen/channels/notifications` | Notifications **simulées** vers les abonnements de la province |
 | POST | `/api/v1/citizen/assistant/chat` | Assistant RAG avec refus et sources citées |
 | GET | `/api/v1/citizen/assistant/sources` | Documents indexés (APPROVED_CANDIDATE / VALIDATED_PUBLIC) |
+| GET | `/api/v1/citizen/auth/config` | Contrat OIDC fourni au frontend d'authentification G1 |
+| GET | `/api/v1/citizen/auth/me` | Validation du JWT G1 et lecture des claims (`401` sans token) |
 
 Les canaux sont volontairement simulés (`status = SIMULATED`) : aucun SMS ou
 e-mail réel n'est envoyé. Les adaptateurs Pharmacy Sentinel et alertes restent
 des contrats de base et renvoient une liste vide plutôt que des données inventées.
+
+## Authentification G1
+
+Le portail citoyen ne réimplémente pas l'authentification. Le groupe G1 possède
+le frontend de connexion et le gateway. Lorsqu'un access token Bearer est
+présent, ce service peut le vérifier avec l'issuer et le JWKS de `ms-identite-ins`
+(`IDENTITY_ISSUER`, `IDENTITY_JWKS_URL`, `JWT_AUDIENCE`). Les endpoints publics
+restent accessibles sans session ; `/api/v1/citizen/auth/me` sert de point de
+contrôle et de smoke test d'intégration.
 
 ## IA et RAG
 

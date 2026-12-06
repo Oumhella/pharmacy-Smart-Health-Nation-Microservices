@@ -1,0 +1,274 @@
+openapi: 3.1.0
+info:
+  title: Multilingual Citizen Layer
+  version: 0.2.0
+  description: Public multilingual citizen API for health information, pharmacies, alerts and the bounded RAG assistant.
+servers:
+  - url: http://localhost:8005
+    description: Local service
+  - url: http://localhost:8080
+    description: API Gateway (G1)
+tags:
+  - name: operations
+  - name: citizen
+  - name: assistant
+  - name: authentication
+paths:
+  /health:
+    get:
+      tags: [operations]
+      summary: Service health
+      responses:
+        '200': {description: Service is available}
+  /ready:
+    get:
+      tags: [operations]
+      summary: Service readiness
+      responses:
+        '200': {description: Service is ready}
+  /api/v1/citizen/pharmacies:
+    get:
+      tags: [citizen]
+      summary: Search public pharmacies
+      parameters:
+        - {name: province_code, in: query, schema: {type: string}}
+        - {name: medication_id, in: query, schema: {type: string}}
+        - {name: on_duty, in: query, schema: {type: boolean, default: false}}
+      responses:
+        '200':
+          description: Public pharmacy results
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/PharmacySummary'}}
+  /api/v1/citizen/medications:
+    get:
+      tags: [citizen]
+      summary: Search the public medication catalogue
+      parameters:
+        - {name: query, in: query, required: true, schema: {type: string, minLength: 2, maxLength: 120}}
+      responses:
+        '200':
+          description: Medication results
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/MedicationSummary'}}
+  /api/v1/citizen/alerts:
+    get:
+      tags: [citizen]
+      summary: List validated public alerts
+      parameters:
+        - {name: language, in: query, schema: {type: string, enum: [fr, ar, darija, zgh]}}
+        - {name: province_code, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: Validated and published alerts
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AlertSummary'}}
+  /api/v1/citizen/assistant/chat:
+    post:
+      tags: [assistant]
+      summary: Ask the bounded citizen assistant
+      description: Safety guard, approved-source retrieval and optional Groq generation. It is not a diagnostic or prescription service.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssistantRequest'}
+      responses:
+        '200':
+          description: Grounded assistant response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssistantResponse'}
+  /api/v1/citizen/assistant/sources:
+    get:
+      tags: [assistant]
+      summary: List the approved RAG sources
+      responses:
+        '200':
+          description: Sources allowed in retrieval
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/KnowledgeSource'}}
+  /api/v1/citizen/subscriptions:
+    post:
+      tags: [citizen]
+      summary: Create a consented alert subscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SubscriptionCreate'}
+      responses:
+        '201':
+          description: Subscription created in pending verification state
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SubscriptionResponse'}
+  /api/v1/citizen/subscriptions/{subscription_id}:
+    delete:
+      tags: [citizen]
+      summary: Delete an alert subscription
+      parameters:
+        - {name: subscription_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '204': {description: Subscription deleted}
+        '404': {description: Subscription not found}
+  /api/v1/citizen/channels/sms:
+    post:
+      tags: [citizen]
+      summary: Simulate an SMS notification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SmsRequest'}
+      responses:
+        '201':
+          description: Simulated notification event
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationEventResponse'}
+  /api/v1/citizen/channels/notifications:
+    post:
+      tags: [citizen]
+      summary: Simulate dispatch to matching subscriptions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotificationRequest'}
+      responses:
+        '201':
+          description: Simulated notification events
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/NotificationEventResponse'}}
+  /api/v1/citizen/auth/config:
+    get:
+      tags: [authentication]
+      summary: Return the G1 OIDC configuration
+      responses:
+        '200': {description: Configuration for the authentication frontend owned by G1}
+  /api/v1/citizen/auth/me:
+    get:
+      tags: [authentication]
+      summary: Validate a G1 access token
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: Validated token claims}
+        '401': {description: Missing, invalid or expired token}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    PharmacySummary:
+      type: object
+      required: [pharmacy_id, name, address, province_code, is_on_duty]
+      properties:
+        pharmacy_id: {type: string}
+        name: {type: string}
+        address: {type: string}
+        province_code: {type: string}
+        latitude: {type: [number, 'null']}
+        longitude: {type: [number, 'null']}
+        is_on_duty: {type: boolean}
+        availability_last_updated_at: {type: [string, 'null'], format: date-time}
+    MedicationSummary:
+      type: object
+      required: [medication_id, display_name]
+      properties:
+        medication_id: {type: string}
+        display_name: {type: string}
+        active_ingredient: {type: [string, 'null']}
+        form: {type: [string, 'null']}
+        prescription_required: {type: [boolean, 'null']}
+    AlertSummary:
+      type: object
+      required: [alert_id, title, message, language, severity, published_at]
+      properties:
+        alert_id: {type: string}
+        title: {type: string}
+        message: {type: string}
+        language: {type: string, enum: [fr, ar, darija, zgh]}
+        province_code: {type: [string, 'null']}
+        severity: {type: string}
+        published_at: {type: string, format: date-time}
+    AssistantRequest:
+      type: object
+      required: [message]
+      properties:
+        message: {type: string, minLength: 1, maxLength: 2000}
+        language: {type: string, enum: [fr, ar, darija, zgh], default: fr}
+    AssistantResponse:
+      type: object
+      required: [message, provider, grounded, safety_notice, sources]
+      properties:
+        message: {type: string}
+        provider: {type: string}
+        grounded: {type: boolean}
+        safety_notice: {type: boolean}
+        sources:
+          type: array
+          items:
+            type: object
+            required: [document_id, title, chunk_index]
+            properties:
+              document_id: {type: string}
+              title: {type: string}
+              chunk_index: {type: integer}
+    KnowledgeSource:
+      type: object
+      required: [document_id, title, language, version, status, chunk_count]
+      properties:
+        document_id: {type: string}
+        title: {type: string}
+        language: {type: string}
+        version: {type: string}
+        status: {type: string}
+        chunk_count: {type: integer}
+    SubscriptionCreate:
+      type: object
+      required: [language, province_code, channel, destination]
+      properties:
+        language: {type: string, enum: [fr, ar, darija, zgh]}
+        province_code: {type: string, minLength: 2, maxLength: 32}
+        channel: {type: string, enum: [web, sms, email, push]}
+        destination: {type: string, minLength: 3, maxLength: 255}
+    SubscriptionResponse:
+      type: object
+      required: [subscription_id, status, consent_recorded_at]
+      properties:
+        subscription_id: {type: string}
+        status: {type: string}
+        consent_recorded_at: {type: string, format: date-time}
+    SmsRequest:
+      type: object
+      required: [destination, message]
+      properties:
+        destination: {type: string, minLength: 3, maxLength: 255}
+        message: {type: string, minLength: 1, maxLength: 160}
+    NotificationRequest:
+      type: object
+      required: [alert_id, province_code]
+      properties:
+        alert_id: {type: string}
+        province_code: {type: string}
+        language: {type: [string, 'null'], enum: [fr, ar, darija, zgh, null]}
+        title: {type: string}
+        message: {type: string, maxLength: 500}
+    NotificationEventResponse:
+      type: object
+      required: [event_id, channel, status, message, created_at]
+      properties:
+        event_id: {type: string}
+        subscription_id: {type: [string, 'null']}
+        alert_id: {type: [string, 'null']}
+        channel: {type: string}
+        status: {type: string}
+        message: {type: string}
+        created_at: {type: string, format: date-time}
