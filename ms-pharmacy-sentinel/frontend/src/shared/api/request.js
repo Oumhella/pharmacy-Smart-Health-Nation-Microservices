@@ -1,7 +1,7 @@
 const root = '/api/v1/sentinel';
 
-export async function request(path, { token, method = 'GET', data, signal } = {}) {
-  const headers = { Accept: 'application/json' };
+export async function request(path, { token, method = 'GET', data, signal, headers: extraHeaders } = {}) {
+  const headers = { Accept: 'application/json', ...extraHeaders };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (data) headers['Content-Type'] = 'application/json';
 

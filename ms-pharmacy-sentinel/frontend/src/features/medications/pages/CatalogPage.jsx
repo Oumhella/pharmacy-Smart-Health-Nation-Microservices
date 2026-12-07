@@ -3,6 +3,7 @@ import AdminLayout from '../../../shared/layout/PharmacyAdminLayout';
 import useData from '../../../shared/hooks/useData';
 import Button from '../../../shared/ui/Button';
 import Icon from '../../../shared/ui/Icon';
+import { systemLabel } from '../../../shared/utils/referenceLabel.js';
 import KpiStrip from '../../../shared/ui/KpiStrip';
 import StatusBadge from '../../../shared/ui/StatusBadge';
 import PrescriptionBadge from '../../../shared/ui/PrescriptionBadge';
@@ -49,7 +50,7 @@ export default function CatalogPage({ token, children }) {
     </div>
   </form>;
 
-  return <AdminLayout compact title="Catalogue des médicaments" subtitle="Référentiel national des spécialités pharmaceutiques autorisées à la dispensation.">
+  return <AdminLayout compact title="Catalogue des médicaments" subtitle="Gérez les références utilisées par les officines pour le stock et la dispensation.">
     {active && <KpiStrip items={[
       ['Références actives', active.length], ['Sur ordonnance', requiresPrescription],
       ['Sans ordonnance', active.length - requiresPrescription], ['Références désactivées', all.data.length - active.length],
@@ -57,7 +58,7 @@ export default function CatalogPage({ token, children }) {
     <DataTableCard title="Référentiel des médicaments"
       note={all.data && `${number.format(all.data.length)} références enregistrées`}
       toolbar={toolbar} loading={states.some(state => state.loading)} error={states.find(state => state.error)?.error}
-      empty={!table.rows.length && 'Aucun médicament ne correspond à cette recherche.'} pagination={table.pagination}>
+      empty={!table.rows.length && 'Aucun médicament trouvé. Vérifiez les filtres ou ajoutez une référence au catalogue.'} pagination={table.pagination}>
       <table className="registry-table registry-table-compact medication-registry-table">
         <thead><tr>
           <SortHeader field="system" label="Système / Code" table={table} />
@@ -67,7 +68,7 @@ export default function CatalogPage({ token, children }) {
           <th scope="col">Statut</th><th scope="col">Actions</th>
         </tr></thead>
         <tbody>{table.rows.map(item => <tr key={item.id} className={item.active ? '' : 'registry-inactive'}>
-          <td><small className="registry-reference-system">{item.system}</small><code>{item.code}</code></td>
+          <td><small className="registry-reference-system" title={item.system}>{systemLabel(item.system)}</small><code>{item.code}</code></td>
           <td><a className="registry-record-name" href={detailPath(item.id) + window.location.search}>{item.brandName}</a></td>
           <td>{item.internationalNonproprietaryName}</td><td>{item.strength}</td><td>{item.pharmaceuticalForm}</td>
           <td className="registry-muted">{item.dispensingUnit}</td><td>{item.productClass}</td>

@@ -30,6 +30,10 @@ public class PharmacyActorContextResolver {
         return offices(requirePharmacist(jwt));
     }
 
+    public Actor resolve(Jwt jwt) {
+        return resolve(jwt, null);
+    }
+
     public Actor resolve(Jwt jwt, String selected) {
         var pharmacist = requirePharmacist(jwt);
         var offices = offices(pharmacist);

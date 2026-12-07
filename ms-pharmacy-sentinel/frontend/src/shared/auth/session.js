@@ -16,3 +16,14 @@ export function setDevToken(token) {
 export function clearDevToken() {
   sessionStorage.removeItem(devTokenKey);
 }
+
+export function getTokenClaims(token = getAccessToken()) {
+  try {
+    const payload = token?.split('.')[1];
+    if (!payload) return {};
+    const bytes = Uint8Array.from(atob(payload.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return {};
+  }
+}

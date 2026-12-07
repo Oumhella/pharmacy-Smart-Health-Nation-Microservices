@@ -17,6 +17,7 @@ export default function DetailPage({ code, token }) {
     icon="shop" name={office?.name} reference={office?.code} statusLabel={['Active', 'Désactivée']}
     token={token} closeHref={directory + search} editHref={officeLink(code) + '/modifier' + search}
     resourcePath={officeApi(code)}
+    assignmentPanel={office && <PharmacistAssignments office={office} token={token} />}
     reactivateDescription="L’officine réapparaîtra dans l’annuaire. Ses affectations encore en cours redeviendront utilisables."
     deactivateDescription="L’officine restera consultable dans le registre et disparaîtra de l’annuaire public.">
     {office && <>
@@ -27,7 +28,6 @@ export default function DetailPage({ code, token }) {
         ['Région', office.regionCode], ['Province', office.provinceCode],
         ['Commune', office.communeCode || null], ['Coordonnées GPS', coordinates],
       ]}>{coordinates && <MapLink office={office} />}</DetailSection>
-      <PharmacistAssignments office={office} token={token} />
     </>}
   </RecordDetailDrawer>;
 }

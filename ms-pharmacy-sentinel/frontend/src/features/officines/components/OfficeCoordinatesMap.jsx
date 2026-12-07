@@ -1,22 +1,12 @@
 import React, { useEffect } from 'react';
-import { icon } from 'leaflet';
+import { divIcon } from 'leaflet';
 import { MapContainer, Marker, TileLayer, useMapEvents } from 'react-leaflet';
-import markerImage from 'leaflet/dist/images/marker-icon.png';
-import markerImageRetina from 'leaflet/dist/images/marker-icon-2x.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import 'leaflet/dist/leaflet.css';
 
 const morocco = [31.8, -7.1];
 const overviewZoom = 5;
 const locationZoom = 15;
-const markerIcon = icon({
-  iconUrl: markerImage,
-  iconRetinaUrl: markerImageRetina,
-  shadowUrl: markerShadow,
-  iconSize: [25, 41],
-  iconAnchor: [12, 41],
-  shadowSize: [41, 41],
-});
+const markerIcon = divIcon({ className: "office-map-pin", html: '<span aria-hidden="true"></span>', iconSize: [24, 24], iconAnchor: [12, 23] });
 
 function OfficeMarker({ position, recenter, resetVersion, disabled, onPick }) {
   const latitude = position?.latitude;

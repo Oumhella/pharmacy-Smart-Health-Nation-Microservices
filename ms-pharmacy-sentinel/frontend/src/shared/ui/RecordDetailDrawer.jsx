@@ -22,8 +22,10 @@ export function DetailSection({ title, fields, children }) {
 
 export default function RecordDetailDrawer({
   title, state, record, setRecord, icon, name, reference, statusLabel, closeHref, editHref,
-  resourcePath, deactivateDescription, reactivateDescription, token, children,
+  resourcePath, deactivateDescription, reactivateDescription, token, children, assignmentPanel,
 }) {
+  const [section, setSection] = useState("Informations");
+  const sections = ["Informations", "Pharmaciens affectés", "Historique"];
   const [confirm, setConfirm] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -54,8 +56,12 @@ export default function RecordDetailDrawer({
             <div className="record-identity"><h3>{name}</h3><code>{reference}</code></div>
             <StatusBadge enabled={detail.active} positive={statusLabel[0]} negative={statusLabel[1]} />
           </div>
-          {children}
-          <RegistryHistory key={String(detail.active)} path={resourcePath + "/history"} token={token} />
+          {assignmentPanel && <div className="record-tabs" role="group" aria-label="Sections de la fiche">
+            {sections.map(label => <Button key={label} aria-pressed={section === label} onClick={() => setSection(label)}>{label}</Button>)}
+          </div>}
+          {(!assignmentPanel || section === "Informations") && children}
+          {assignmentPanel && <div hidden={section !== "Pharmaciens affectés"}>{assignmentPanel}</div>}
+          {(!assignmentPanel || section === "Historique") && <RegistryHistory key={String(detail.active)} path={resourcePath + "/history"} token={token} />}
         </>}
       </div>
       {confirm && <section className="record-confirm" aria-label="Confirmation du changement de statut">

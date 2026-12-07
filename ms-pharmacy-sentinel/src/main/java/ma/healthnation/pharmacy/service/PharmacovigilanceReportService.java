@@ -36,8 +36,8 @@ public class PharmacovigilanceReportService {
     }
 
     @Transactional
-    public PharmacovigilanceReportResponse report(Jwt jwt, PharmacovigilanceReportRequest request) {
-        var actor = actorResolver.resolve(jwt);
+    public PharmacovigilanceReportResponse report(Jwt jwt, String office, PharmacovigilanceReportRequest request) {
+        var actor = actorResolver.resolve(jwt, office);
         if (request.treatmentStartedOn() != null && request.treatmentEndedOn() != null
                 && request.treatmentEndedOn().isBefore(request.treatmentStartedOn())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -87,22 +87,24 @@ public class PharmacovigilanceReportService {
     }
 
     @Transactional(readOnly = true)
-    public List<PharmacovigilanceReportResponse> listOwn(Jwt jwt, int limit) {
-        var actor = actorResolver.resolve(jwt);
-        return reports.findByReporter(actor.uid(), limit).stream().map(this::response).toList();
+    public List<PharmacovigilanceReportResponse> listOwn(Jwt jwt, String office, int limit) {
+        var actor = actorResolver.resolve(jwt, office);
+        return reports.findByReporterAndPharmacy(actor.uid(), actor.officeCode(), limit)
+                .stream().map(this::response).toList();
     }
 
     @Transactional(readOnly = true)
-    public PharmacovigilanceReportResponse getOwn(Jwt jwt, UUID id) {
-        var actor = actorResolver.resolve(jwt);
-        return reports.findByIdAndReporter(id, actor.uid()).map(this::response)
+    public PharmacovigilanceReportResponse getOwn(Jwt jwt, String office, UUID id) {
+        var actor = actorResolver.resolve(jwt, office);
+        return reports.findByIdAndReporterAndPharmacy(id, actor.uid(), actor.officeCode()).map(this::response)
                 .orElseThrow(this::notFound);
     }
 
     @Transactional
-    public PharmacovigilanceReportResponse retryOwn(Jwt jwt, UUID id) {
-        var actor = actorResolver.resolve(jwt);
-        var report = reports.findByIdAndReporter(id, actor.uid()).orElseThrow(this::notFound);
+    public PharmacovigilanceReportResponse retryOwn(Jwt jwt, String office, UUID id) {
+        var actor = actorResolver.resolve(jwt, office);
+        var report = reports.findByIdAndReporterAndPharmacy(id, actor.uid(), actor.officeCode())
+                .orElseThrow(this::notFound);
         if (report.submissionStatus() != PharmacovigilanceSubmissionStatus.FAILED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Seules les transmissions en echec peuvent etre relancees");

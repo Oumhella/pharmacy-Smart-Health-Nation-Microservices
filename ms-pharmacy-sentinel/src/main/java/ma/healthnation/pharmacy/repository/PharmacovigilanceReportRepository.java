@@ -59,19 +59,22 @@ public class PharmacovigilanceReportRepository {
                 """, status.name(), reference, submittedAt, message, id);
     }
 
-    public Optional<PharmacovigilanceReportEntity> findByIdAndReporter(UUID id, String reporterUid) {
-        return jdbc.query("""
-                select * from pharmacovigilance_report where id = ? and reporter_uid = ?
-                """, ROW_MAPPER, id, reporterUid).stream().findFirst();
-    }
-
-    public List<PharmacovigilanceReportEntity> findByReporter(String reporterUid, int limit) {
+    public Optional<PharmacovigilanceReportEntity> findByIdAndReporterAndPharmacy(
+            UUID id, String reporterUid, String pharmacyCode) {
         return jdbc.query("""
                 select * from pharmacovigilance_report
-                where reporter_uid = ?
+                where id = ? and reporter_uid = ? and pharmacy_code = ?
+                """, ROW_MAPPER, id, reporterUid, pharmacyCode).stream().findFirst();
+    }
+
+    public List<PharmacovigilanceReportEntity> findByReporterAndPharmacy(
+            String reporterUid, String pharmacyCode, int limit) {
+        return jdbc.query("""
+                select * from pharmacovigilance_report
+                where reporter_uid = ? and pharmacy_code = ?
                 order by reported_at desc, id desc
                 limit ?
-                """, ROW_MAPPER, reporterUid, limit);
+                """, ROW_MAPPER, reporterUid, pharmacyCode, limit);
     }
 
     private static PharmacovigilanceReportEntity mapRow(ResultSet rs, int rowNumber) throws SQLException {

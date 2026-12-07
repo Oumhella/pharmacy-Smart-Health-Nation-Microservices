@@ -1,5 +1,6 @@
 import React from 'react';
 import { setDevToken } from './session';
+import LoginButton from './LoginButton';
 
 const portalUrl = import.meta.env.VITE_PORTAL_URL;
 
@@ -15,6 +16,7 @@ export default function SessionRequired({ roleLabel }) {
   return <section className="panel session">
     <h2>Connexion requise</h2>
     <p>Ouvrez cet espace avec un compte {roleLabel}.</p>
+    <LoginButton returnTo={window.location.pathname + window.location.search} />
     {portalUrl && <a className="button primary" href={portalUrl}>Ouvrir le portail global</a>}
     {import.meta.env.DEV && <form className="session-form" onSubmit={connect}>
       <label>Jeton de développement<input name="token" type="password" autoComplete="off" required /></label>

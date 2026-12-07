@@ -69,3 +69,5 @@
 .office-address-results .registry-button[aria-pressed="true"] { background: var(--subtle); }
 .office-map-hint ~ .coordinate-warning { margin-bottom: 8px; }
 
+
+.office-map-pin span { display:block; width:22px; height:22px; border:2px solid white; border-radius:50% 50% 50% 0; transform:rotate(-45deg); background:var(--primary,#0b5d3b); }

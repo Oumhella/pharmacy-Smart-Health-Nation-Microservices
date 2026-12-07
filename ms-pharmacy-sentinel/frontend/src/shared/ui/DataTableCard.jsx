@@ -11,7 +11,8 @@ export function useRegistryTable(rows, initialSort) {
   const [size, setSize] = useState(25);
   const [page, setPage] = useState(1);
   const sorted = [...rows].sort((left, right) => {
-    const comparison = collator.compare(left[sort.key] || '', right[sort.key] || '')
+    if (!sort.key) return 0;
+    const comparison = collator.compare(left[sort.key] ?? '', right[sort.key] ?? '')
       || collator.compare(left.code || '', right.code || '');
     return comparison * (sort.descending ? -1 : 1);
   });

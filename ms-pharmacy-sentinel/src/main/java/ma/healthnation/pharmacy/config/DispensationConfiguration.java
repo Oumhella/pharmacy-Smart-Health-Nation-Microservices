@@ -22,7 +22,8 @@ class DispensationConfiguration {
         return http.csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/sentinel/public/pharmacies").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/sentinel/public/pharmacies",
+                                "/api/v1/sentinel/public/medications", "/api/v1/sentinel/public/availability").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server.jwt(jwt -> {}))
                 .build();

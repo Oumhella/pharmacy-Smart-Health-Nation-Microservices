@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -35,8 +36,9 @@ public class PharmacovigilanceReportController {
     @PostMapping
     public ResponseEntity<PharmacovigilanceReportResponse> report(
             @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(name = PharmacyActorContextResolver.OFFICE_HEADER, required = false) String office,
             @Valid @RequestBody PharmacovigilanceReportRequest request) {
-        var response = service.report(jwt, request);
+        var response = service.report(jwt, office, request);
         return ResponseEntity.created(URI.create("/api/v1/sentinel/pharmacovigilance/reports/" + response.id()))
                 .body(response);
     }
@@ -44,17 +46,22 @@ public class PharmacovigilanceReportController {
     @GetMapping
     public List<PharmacovigilanceReportResponse> listOwn(
             @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(name = PharmacyActorContextResolver.OFFICE_HEADER, required = false) String office,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
-        return service.listOwn(jwt, limit);
+        return service.listOwn(jwt, office, limit);
     }
 
     @GetMapping("/{id}")
-    public PharmacovigilanceReportResponse getOwn(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        return service.getOwn(jwt, id);
+    public PharmacovigilanceReportResponse getOwn(@AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(name = PharmacyActorContextResolver.OFFICE_HEADER, required = false) String office,
+            @PathVariable UUID id) {
+        return service.getOwn(jwt, office, id);
     }
 
     @PostMapping("/{id}/retry")
-    public PharmacovigilanceReportResponse retryOwn(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        return service.retryOwn(jwt, id);
+    public PharmacovigilanceReportResponse retryOwn(@AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(name = PharmacyActorContextResolver.OFFICE_HEADER, required = false) String office,
+            @PathVariable UUID id) {
+        return service.retryOwn(jwt, office, id);
     }
 }

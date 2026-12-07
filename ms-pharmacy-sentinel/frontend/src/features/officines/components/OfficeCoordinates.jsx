@@ -11,10 +11,11 @@ export default function OfficeCoordinates({ values, addressVersion, approximate,
   const [mapEditVersion, setMapEditVersion] = useState(addressVersion);
   const [recenter, setRecenter] = useState(true);
   const [resetVersion, setResetVersion] = useState(0);
+  const [manual, setManual] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState('');
   const requestId = useRef(0);
-  const { position, outsideMorocco } = validateOfficeCoordinates(values);
+  const { position, outsideMorocco, errors } = validateOfficeCoordinates(values);
 
   useEffect(() => {
     requestId.current += 1;
@@ -85,6 +86,13 @@ export default function OfficeCoordinates({ values, addressVersion, approximate,
         <p className="office-map-hint">Cliquez sur la carte ou déplacez le marqueur pour ajuster la position.</p>
         {approximate && <p className="coordinate-warning" role="status">Position approximative : vérifiez et ajustez le marqueur sur la carte.</p>}
         {outsideMorocco && <p className="coordinate-warning" role="status">Ces coordonnées semblent situées hors du Maroc.</p>}
+        <Button variant="text" aria-expanded={manual} onClick={() => setManual(!manual)}>{manual ? "Masquer la saisie manuelle" : "Saisir les coordonnées manuellement"}</Button>
+        {manual && <div className="drawer-grid">
+          {[["latitude","Latitude"],["longitude","Longitude"]].map(([key,label]) => <label key={key}>{label}
+            <input inputMode="decimal" value={values[key] ?? ""} onChange={event => { cancelLocation(); setRecenter(true); onChange({...values, [key]: event.target.value}); }} />
+            {showErrors && errors?.[key] && <span className="error">{errors[key]}</span>}
+          </label>)}
+        </div>}
         <div className="office-map-actions">
           <Button onClick={locate} disabled={disabled || locating}><Icon name="pin" />{locating ? 'Localisation…' : 'Utiliser ma position'}</Button>
           <Button onClick={reset} disabled={disabled}><Icon name="restore" />Réinitialiser la position</Button>

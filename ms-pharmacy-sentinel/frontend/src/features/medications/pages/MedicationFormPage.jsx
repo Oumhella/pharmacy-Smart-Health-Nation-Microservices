@@ -60,7 +60,7 @@ function MedicationForm({ token, item, cancel }) {
       </fieldset>
       <div className="drawer-section">
         <h3>Dispensation</h3>
-        <fieldset className="drawer-prescription" disabled={pending}>
+        <fieldset className="drawer-prescription prescription-options" disabled={pending}>
           <legend>Ordonnance requise <span className="drawer-required">*</span></legend>
           <label><input type="radio" name="ordonnanceRequise" value="true" defaultChecked={item?.ordonnanceRequise === true} required /> Oui</label>
           <label><input type="radio" name="ordonnanceRequise" value="false" defaultChecked={item?.ordonnanceRequise === false} required /> Non</label>

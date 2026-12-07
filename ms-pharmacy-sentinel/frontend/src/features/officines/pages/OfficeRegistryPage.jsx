@@ -114,7 +114,7 @@ export default function OfficeRegistryPage({ token, children }) {
   const note = applied.length ? <span role="status">Filtres appliqués : {applied.join(" · ")}
     {state.data && <>{" · "}{state.data.length} résultat(s)</>}
   </span> : "Situation du référentiel au " + date.format(new Date());
-  return <OfficinesLayout compact title="Gestion des officines" subtitle="Registre national des autorisations d’ouverture et des pharmaciens titulaires.">
+  return <OfficinesLayout compact title="Gestion des officines" subtitle="Gérez les officines, leur localisation et les affectations des pharmaciens.">
     {all.data && <KpiStrip items={[
       ['Officines référencées', all.data.length], ['Officines actives', active],
       ['Officines désactivées', all.data.length - active],
@@ -128,18 +128,19 @@ export default function OfficeRegistryPage({ token, children }) {
             onChange={event => select(table.rows.map(row => row.code), event.target.checked)} /></th>
           <SortHeader field="code" label="Code officine" table={table} />
           <SortHeader field="name" label="Nom" table={table} />
-          <SortHeader field="communeCode" label="Commune" table={table} />
+          <SortHeader field="city" label="Ville" table={table} />
           <th scope="col">Province</th><th scope="col">Région</th><th scope="col">Statut</th>
-          <th scope="col">Pharmaciens affectés</th><th scope="col">Actions</th>
+          <th scope="col">Pharmaciens affectés</th><th scope="col">Dernière mise à jour</th><th scope="col">Actions</th>
         </tr></thead>
         <tbody>{table.rows.map(office => <tr key={office.code} className={office.active ? '' : 'registry-inactive'}>
           <td><input type="checkbox" aria-label={`Sélectionner ${office.name}`} checked={selected.has(office.code)}
             onChange={event => select([office.code], event.target.checked)} /></td>
           <td><code>{office.code}</code></td>
           <td><a className="registry-record-name" href={officeLink(office.code) + window.location.search}>{office.name}</a><small>{office.address}</small></td>
-          <td>{office.communeCode || '—'}</td><td>{office.provinceCode}</td><td>{office.regionCode}</td>
+          <td>{office.city || "—"}</td><td>{office.provinceCode}</td><td>{office.regionCode}</td>
           <td><StatusBadge enabled={office.active} positive="Active" negative="Désactivée" /></td>
           <td><span className="registry-assignment-count"><Icon name="users" />{counts[office.code] ?? '—'}</span></td>
+          <td>{office.updatedAt ? new Date(office.updatedAt).toLocaleDateString("fr-FR") : "—"}</td>
           <td><RowActions detail={officeLink(office.code)} active={office.active} token={token} resourcePath={officeApi(office.code)} /></td>
         </tr>)}</tbody>
       </table>

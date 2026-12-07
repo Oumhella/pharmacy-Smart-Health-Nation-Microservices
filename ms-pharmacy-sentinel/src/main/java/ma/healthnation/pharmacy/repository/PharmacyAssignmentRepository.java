@@ -34,7 +34,7 @@ public class PharmacyAssignmentRepository {
         return jdbc.query("""
                 INSERT INTO pharmacist_assignment (id, pharmacy_code, pharmacist_uid, inpe)
                 SELECT ?, code, ?, ? FROM pharmacy_office WHERE code = ? AND active
-                ON CONFLICT (pharmacist_uid, pharmacy_code) WHERE ended_at IS NULL DO NOTHING
+                ON CONFLICT (pharmacist_uid) WHERE ended_at IS NULL DO NOTHING
                 RETURNING *
                 """, mapper, UUID.randomUUID(), uid, inpe, office).stream().findFirst();
     }

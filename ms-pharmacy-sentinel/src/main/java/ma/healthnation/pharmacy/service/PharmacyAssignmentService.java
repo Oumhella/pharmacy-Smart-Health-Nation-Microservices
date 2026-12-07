@@ -35,7 +35,8 @@ public class PharmacyAssignmentService {
         var pharmacist = directory.findActive(uid);
         return repository.create(office.code(), pharmacist.uid(), pharmacist.inpe())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Affectation déjà active ou officine désactivée."));
+                        "Ce pharmacien a déjà une affectation active ou l’officine a été désactivée. "
+                                + "Terminez l’affectation active avant de changer d’officine."));
     }
 
     public Assignment end(String code, UUID id) {

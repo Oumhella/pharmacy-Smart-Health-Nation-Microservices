@@ -3,11 +3,16 @@ import SiteLayout from '../shared/layout/SiteLayout';
 import renderOfficinesRoute from '../features/officines/routes';
 
 import renderMedicationsRoute from '../features/medications/routes';
+import StocksPage, { isPharmacistPage } from '../features/stocks/StocksPage';
+import renderSafetyRoute from '../features/safety/routes';
+import AuthCallback from '../shared/auth/AuthCallback';
 
-const renderRoutes = [renderOfficinesRoute, renderMedicationsRoute];
+const renderRoutes = [renderOfficinesRoute, renderMedicationsRoute, renderSafetyRoute];
 
 export default function App() {
   const pathname = window.location.pathname.replace(/\/$/, '');
+  if (pathname === '/auth/callback') return <AuthCallback />;
+  if (isPharmacistPage(pathname)) return <StocksPage path={pathname} />;
   for (const render of renderRoutes) {
     const page = render(pathname);
     if (page) return page;
