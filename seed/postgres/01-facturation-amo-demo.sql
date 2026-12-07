@@ -74,3 +74,59 @@ VALUES (
     TIMESTAMPTZ '2026-11-25T10:00:00Z'
 )
 ON CONFLICT DO NOTHING;
+
+-- ============================================================================
+-- FSE Consultations (table V12 fse_consultation)
+--   - FSE-DEMO-CONS-VAL-001 (VALIDEE, CS-150, CNSS 70 %, 150.00 MAD)
+--   - FSE-DEMO-CONS-PAID-002 (PAID, BIO-120, CNOPS ALD 100 %, 120.00 MAD)
+--   - FSE-DEMO-CONS-REJ-003 (REJETEE, DROITS_FERMES, CG-100, 100.00 MAD)
+-- ============================================================================
+INSERT INTO fse_consultation (
+    fse_id, consultation_id, idempotency_key, payload_hash, source_system,
+    ins, encounter_id, date_consultation, code_ngap, montant_facture,
+    establishment_code, organisme_amo, inpe_praticien,
+    statut_fse, statut_liquidation, error_code, liquidation_id,
+    base_tnr, taux_amo_applique, part_amo_remboursee, reste_a_charge,
+    mode, correlation_id
+) VALUES
+    (
+        'FSE-DEMO-CONS-VAL-001', 'CONS-DEMO-VAL-001', 'CONS-DEMO-VAL-001', repeat('6', 64), 'DPI_CONSULTATION',
+        'INS-MA-2026-88492014', 'ENC-DEMO-001', DATE '2026-11-24', 'CS-150', 150.00,
+        'CHU_RABAT', 'CNSS', 'INPE000000003',
+        'VALIDEE', 'LIQUIDEE', NULL, 'LIQ-CONS-DEMO-001',
+        150.00, 0.7000, 105.00, 45.00,
+        'REAL', 'seed-corr-cons-val-001'
+    ),
+    (
+        'FSE-DEMO-CONS-PAID-002', 'CONS-DEMO-PAID-002', 'CONS-DEMO-PAID-002', repeat('7', 64), 'DPI_CONSULTATION',
+        'INS-MA-2026-77120345', 'ENC-DEMO-002', DATE '2026-11-25', 'BIO-120', 120.00,
+        'CHU_FES', 'CNOPS', 'INPE000000003',
+        'PAID', 'LIQUIDEE', NULL, 'LIQ-CONS-DEMO-002',
+        120.00, 1.0000, 120.00, 0.00,
+        'REAL', 'seed-corr-cons-paid-002'
+    ),
+    (
+        'FSE-DEMO-CONS-REJ-003', 'CONS-DEMO-REJ-003', 'CONS-DEMO-REJ-003', repeat('8', 64), 'DPI_CONSULTATION',
+        'INS-MA-2026-55901122', 'ENC-DEMO-003', DATE '2026-11-26', 'CG-100', 100.00,
+        'CHU_CASA', 'CNOPS', 'INPE000000003',
+        'REJETEE', 'REJETEE', 'DROITS_FERMES', NULL,
+        NULL, NULL, NULL, NULL,
+        'REAL', 'seed-corr-cons-rej-003'
+    )
+ON CONFLICT DO NOTHING;
+
+INSERT INTO processed_event (event_id, event_type, processed_at)
+VALUES ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'paiement.ordonne', TIMESTAMPTZ '2026-11-26T10:15:00Z')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO payment_trace (fse_id, payment_reference, status, montant, motif, event_id, processed_at)
+VALUES (
+    'FSE-DEMO-CONS-PAID-002',
+    'PAY-DEMO-CONS-002',
+    'PAID',
+    120.00,
+    NULL,
+    'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+    TIMESTAMPTZ '2026-11-26T10:15:00Z'
+)
+ON CONFLICT DO NOTHING;

@@ -1,6 +1,7 @@
 """API locale du contrôle de cohérence des consultations."""
 
 import json
+from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -11,6 +12,8 @@ from fastapi import Body, Depends, FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field, StringConstraints
+
+from eureka_client import eureka_lifespan
 
 from external_clients import (
     DECALAGES_FREQUENCE_DEMO,
@@ -141,8 +144,15 @@ class ReponseAnalyse(BaseModel):
         return reponse.model_dump(mode="json", exclude_unset=True)
 
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    async with eureka_lifespan():
+        yield
+
+
 app = FastAPI(
     title="ms-ia-fraude",
+    lifespan=lifespan,
     description="Prototype local du contrôle de cohérence avec un DPI simulé.",
 )
 
@@ -185,7 +195,7 @@ app.include_router(decisions_router)
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok"}
+    return {"status": "UP"}
 
 
 @app.get("/demo", response_class=HTMLResponse, include_in_schema=False)

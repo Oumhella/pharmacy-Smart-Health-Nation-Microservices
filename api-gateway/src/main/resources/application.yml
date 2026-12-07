@@ -212,7 +212,7 @@ spring:
                       factor: ${RETRY_BACKOFF_FACTOR:2}
                       basedOnPreviousValue: false
             - id: ms-ia-fraude
-              uri: ${FRAUDE_SERVICE_URI:http://localhost:8003}
+              uri: ${FRAUDE_SERVICE_URI:lb://ms-ia-fraude}
               predicates:
                 - Path=/api/v1/fraude/**,/api/v1/fraud/analyze,/api/v1/fraud/cases,/api/v1/fraud/cases/**
               metadata:

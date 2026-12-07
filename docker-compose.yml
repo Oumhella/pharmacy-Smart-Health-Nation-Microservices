@@ -2,7 +2,7 @@ x-fraude-runtime: &fraude-runtime
   build:
     context: .
     dockerfile: ms-ia-fraude/Dockerfile
-  environment:
+  environment: &fraude-environment
     FRAUDE_DATABASE_URL: "host=postgres-fraude port=5432 dbname=db_ia_fraude user=fraude"
     IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://localhost:8001}
     IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8001/oauth2/jwks}
@@ -79,7 +79,7 @@ services:
     build: ./service-registry
     container_name: service-registry
     ports:
-      - "8761:8761"
+      - "127.0.0.1:8761:8761"
     networks:
       - smart-health-net
 
@@ -155,9 +155,17 @@ services:
 
   ms-ia-fraude:
     <<: *fraude-runtime
+    environment:
+      <<: *fraude-environment
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-true}
+      EUREKA_URL: ${EUREKA_URL:-http://service-registry:8761/eureka}
+      EUREKA_INSTANCE_HOSTNAME: ${EUREKA_INSTANCE_HOSTNAME:-ms-ia-fraude}
+      EUREKA_INSTANCE_IP_ADDRESS: ${EUREKA_INSTANCE_IP_ADDRESS:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
+      service-registry:
+        condition: service_started
       fraude-db-init:
         condition: service_completed_successfully
     ports:

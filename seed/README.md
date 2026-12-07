@@ -9,15 +9,16 @@ Ce dossier contient des scripts SQL et des données de référence JSON **autono
 | Fichier | Cible | Rôle |
 |---|---|---|
 | [`mysql/01-identite-ins-demo.sql`](mysql/01-identite-ins-demo.sql) | MySQL 8.4 (`identity_db`) | Citoyens DGSN (`VALID` / `STOLEN`), patients MPI (`INS-*`), IPP hospitaliers et consentements Loi 09-08. |
-| [`postgres/01-facturation-amo-demo.sql`](postgres/01-facturation-amo-demo.sql) | PostgreSQL 16 (`facturation_amo`) | 5 FSE pharmacie de base (`VALIDEE`, `RECUE`, `REJETEE`, `PAID`) + trace de paiement V11 associée. |
-| [`reference/ngap-tariffs.json`](reference/ngap-tariffs.json) | Référence JSON (`amo.rules`) | Tarifs TNR/NGAP et taux AMO (`0.70`, `0.90`, `1.00`) alignés sur `ms-facturation-amo/src/main/resources/application.yml` + exemples `/api/v1/fse/liquidate`. |
-| [`seed.ps1`](seed.ps1) | Loader PowerShell | Exécute les scripts SQL sur les conteneurs Docker Compose locaux (réexécutable sans erreur). |
+| [`postgres/01-facturation-amo-demo.sql`](postgres/01-facturation-amo-demo.sql) | PostgreSQL 16 (`facturation_amo`) | 5 FSE pharmacie (`VALIDEE`, `RECUE`, `REJETEE`, `PAID`) + 3 FSE consultation V12 + traces de paiement V11 associées. |
+| [`postgres/02-ia-fraude-demo.sql`](postgres/02-ia-fraude-demo.sql) | PostgreSQL 16 (`db_ia_fraude`) | Dossiers de revue fraude (`PENDING_REVIEW`, `AUTO_APPROVED`, `APPROVED`), soumissions statistiques et historique de fréquence. |
+| [`reference/ngap-tariffs.json`](reference/ngap-tariffs.json) | Référence JSON (`amo.rules`) | Tarifs TNR/NGAP et taux AMO (`0.70`, `0.80`, `1.00`) alignés sur `ms-facturation-amo/src/main/resources/application.yml` + exemples `/api/v1/fse/liquidate`. |
+| [`seed.ps1`](seed.ps1) | Loader PowerShell | Exécute les scripts SQL sur les 3 bases Docker Compose locales (`MySql`, `Postgres`, `Fraude`) — réexécutable sans erreur. |
 
 ---
 
 ## 2. Prérequis & exécution (PowerShell)
 
-Les schémas doivent déjà exister : démarrez les bases Docker Compose et lancez une fois chaque service Spring Boot pour appliquer les migrations Flyway (`ms-identite-ins` V1–V5, `ms-facturation-amo` V1/V10/V11).
+Les schémas doivent déjà exister : démarrez les bases Docker Compose, laissez `fraude-db-init` initialiser `db_ia_fraude` (`ms-ia-fraude/schema_historique.sql`), et lancez une fois chaque service Spring Boot pour appliquer les migrations Flyway (`ms-identite-ins` V1–V8, `ms-facturation-amo` V1/V10/V11/V12).
 
 ### Tout charger d'un coup
 
@@ -34,6 +35,9 @@ Les schémas doivent déjà exister : démarrez les bases Docker Compose et lanc
 
 # PostgreSQL uniquement (ms-facturation-amo)
 .\seed\seed.ps1 -Target Postgres
+
+# PostgreSQL fraude uniquement (ms-ia-fraude)
+.\seed\seed.ps1 -Target Fraude
 ```
 
 ### Commandes manuelles par base (`docker compose exec`)
@@ -48,6 +52,12 @@ Get-Content -Raw -Encoding UTF8 ..\seed\mysql\01-identite-ins-demo.sql | docker 
 ```powershell
 Set-Location ms-facturation-amo
 Get-Content -Raw -Encoding UTF8 ..\seed\postgres\01-facturation-amo-demo.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U facturation -d facturation_amo
+```
+
+**PostgreSQL Fraude (`docker-compose.yml` racine, service `postgres-fraude`, base `db_ia_fraude`) :**
+```powershell
+# Depuis la racine du dépôt
+Get-Content -Raw -Encoding UTF8 .\seed\postgres\02-ia-fraude-demo.sql | docker compose exec -T -e PGPASSWORD=fraude-dev postgres-fraude psql -v ON_ERROR_STOP=1 -U fraude -d db_ia_fraude
 ```
 
 > **Note cohabitation avec `DevDataSeeder` (`ms-identite-ins`) :**
@@ -79,7 +89,7 @@ Le script PostgreSQL insère deux FSE au statut **`VALIDEE`** prêtes à recevoi
 | **`FSE-DEMO-VAL-001`** | `INS-MA-2026-88492014` | `VALIDEE` | `250.00` (AMO `105.00`) | Transition `VALIDEE -> PAID` + idempotence |
 | **`FSE-DEMO-VAL-002`** | `INS-MA-2026-77120345` | `VALIDEE` | `300.00` (AMO `300.00`) | Transition `VALIDEE -> REJECTED` (`RIB invalide`) |
 
-*(Sont aussi préchargées : `FSE-DEMO-REC-003` en `RECUE`, `FSE-DEMO-REJ-004` en `REJETEE`, et `FSE-DEMO-PAID-005` déjà en `PAID` avec sa ligne `payment_trace`.)*
+*(Sont aussi préchargées : `FSE-DEMO-REC-003` en `RECUE`, `FSE-DEMO-REJ-004` en `REJETEE`, `FSE-DEMO-PAID-005` déjà en `PAID`, ainsi que les FSE consultation V12 `FSE-DEMO-CONS-VAL-001` en `VALIDEE`, `FSE-DEMO-CONS-PAID-002` en `PAID` et `FSE-DEMO-CONS-REJ-003` en `REJETEE`, et leurs dossiers correspondants dans `db_ia_fraude`.)*
 
 ### Exemples `kafka-console-producer` (PowerShell, depuis `ms-facturation-amo`)
 

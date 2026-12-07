@@ -26,7 +26,8 @@ import java.util.UUID;
  * {@code identity.seed-clients=true}: always in the {@code dev} profile (with local defaults), and on
  * a deployed instance when {@code SEED_CLIENTS=true}, where every secret and the redirect URI must
  * come from environment variables (no defaults: startup fails if one is missing). An existing client
- * is never modified (changing a secret later means deleting the client row first).
+ * is updated to match the configuration at startup (e.g. a new secret or redirect URI in .env); its
+ * id and secret hash are kept when nothing changed.
  * <ul>
  *     <li>the platform dev client: frontend login (authorization_code + PKCE, refresh_token) and
  *     client_credentials;</li>
@@ -35,7 +36,8 @@ import java.util.UUID;
  *     <li>the other groups' machine clients ({@link ServiceClientsProperties}): client_credentials with
  *     their scopes, each created only if its secret is set;</li>
  *     <li>the groups' frontend login clients ({@link FrontendClientsProperties}): authorization_code
- *     with PKCE, public (no secret) or confidential, each created only if it has a redirect URI.</li>
+ *     with PKCE and rotated refresh tokens, public (no secret) or confidential, each created only if
+ *     it has a redirect URI.</li>
  * </ul>
  */
 @Component
@@ -66,7 +68,7 @@ class DevRegisteredClientSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        seed(RegisteredClient.withId(UUID.randomUUID().toString())
+        seed(properties.clientSecret(), RegisteredClient.withId(UUID.randomUUID().toString())
                 .clientId(properties.clientId())
                 .clientIdIssuedAt(Instant.now())
                 .clientSecret(passwordEncoder.encode(properties.clientSecret()))
@@ -87,7 +89,7 @@ class DevRegisteredClientSeeder implements ApplicationRunner {
                         .build())
                 .build());
 
-        seed(RegisteredClient.withId(UUID.randomUUID().toString())
+        seed(backoffice.clientSecret(), RegisteredClient.withId(UUID.randomUUID().toString())
                 .clientId(backoffice.clientId())
                 .clientIdIssuedAt(Instant.now())
                 .clientSecret(passwordEncoder.encode(backoffice.clientSecret()))
@@ -105,7 +107,7 @@ class DevRegisteredClientSeeder implements ApplicationRunner {
                 log.info("OAuth2 service client '{}' not configured (no secret): not created", name);
                 return;
             }
-            seed(RegisteredClient.withId(UUID.randomUUID().toString())
+            seed(client.clientSecret(), RegisteredClient.withId(UUID.randomUUID().toString())
                     .clientId(client.clientId())
                     .clientIdIssuedAt(Instant.now())
                     .clientSecret(passwordEncoder.encode(client.clientSecret()))
@@ -129,6 +131,7 @@ class DevRegisteredClientSeeder implements ApplicationRunner {
                     .clientIdIssuedAt(Instant.now())
                     .clientName("Frontend " + name)
                     .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+                    .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
                     .redirectUris(uris -> uris.addAll(client.redirectUris()))
                     .scope(OidcScopes.OPENID)
                     .scope(OidcScopes.PROFILE)
@@ -138,23 +141,43 @@ class DevRegisteredClientSeeder implements ApplicationRunner {
                             .build())
                     .tokenSettings(TokenSettings.builder()
                             .accessTokenTimeToLive(client.accessTokenTtl())
-                            .reuseRefreshTokens(false)
+                            .refreshTokenTimeToLive(client.refreshTokenTtl())
+                            .reuseRefreshTokens(false)          // rotated: each refresh token works once
                             .build());
             if (client.isPublic()) {
-                // browser app: no secret to keep, PKCE proves the code exchange
+                // browser app: no secret to keep, PKCE proves the code exchange; refresh with client_id
+                // only (PublicClientRefreshAuthentication), refresh tokens rotated
                 builder.clientAuthenticationMethod(ClientAuthenticationMethod.NONE);
             } else {
                 builder.clientSecret(passwordEncoder.encode(client.clientSecret()))
-                        .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
-                        .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN);
+                        .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC);
             }
-            seed(builder.build());
+            seed(client.isPublic() ? null : client.clientSecret(), builder.build());
         });
     }
 
-    private void seed(RegisteredClient client) {
-        if (clients.findByClientId(client.getClientId()) != null) {
-            log.info("OAuth2 client '{}' already registered", client.getClientId());
+    /**
+     * Creates the client, or brings an existing one in line with the configuration (grant types,
+     * scopes, redirect URIs, token settings, secret). The existing secret hash is kept when the
+     * configured secret still matches it, so an unchanged configuration changes nothing.
+     */
+    private void seed(String rawSecret, RegisteredClient client) {
+        RegisteredClient existing = clients.findByClientId(client.getClientId());
+        if (existing != null) {
+            RegisteredClient.Builder synced = RegisteredClient.from(client)
+                    .id(existing.getId())
+                    .clientIdIssuedAt(existing.getClientIdIssuedAt());
+            if (rawSecret != null && existing.getClientSecret() != null
+                    && passwordEncoder.matches(rawSecret, existing.getClientSecret())) {
+                synced.clientSecret(existing.getClientSecret());
+            }
+            RegisteredClient updated = synced.build();
+            if (updated.equals(existing)) {
+                log.info("OAuth2 client '{}' already registered", client.getClientId());
+            } else {
+                clients.save(updated);
+                log.info("OAuth2 client '{}' updated from the configuration", client.getClientId());
+            }
             return;
         }
         try {

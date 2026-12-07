@@ -76,7 +76,7 @@ nano .env          # replace every CHANGE ME; random values: openssl rand -base6
 The compose file sets the database URL (`jdbc:mysql://mysql:3306/...`) and `JWT_KEYSTORE_PATH` itself. The other settings (OTP lifetime and attempts, matching thresholds) keep their defaults: see [README.md](README.md) section 4.
 
 **Notes on the seeded clients and the admin:**
-- They are created only if they don't exist yet. Changing a secret in `.env` later doesn't update an existing client: delete its row in `oauth2_registered_client` first, then restart.
+- They are created at the first start and brought in line with `.env` at every restart: a new secret, return URL or lifetime in `.env` takes effect after `docker compose up -d`.
 - The administrator is created only when no active super admin exists. A new password in `.env` never overwrites an existing one.
 
 ## 4. Build and start

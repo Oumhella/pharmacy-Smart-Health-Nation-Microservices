@@ -134,7 +134,7 @@ class LoginAndTokenIntegrationTest {
     }
 
     @Test
-    void publicFrontendClientLogsInWithPkceAndNoSecret() throws Exception {
+    void publicFrontendClientLogsInWithPkceAndRefreshesWithoutSecret() throws Exception {
         String sentinel = "http://localhost:5173/auth/callback";
         String email = "admin.pharma." + RUN + "@example.ma";
         String cin = cin(7);
@@ -153,10 +153,31 @@ class LoginAndTokenIntegrationTest {
                 .build(), HttpResponse.BodyHandlers.ofString());
         assertThat(token.statusCode()).as(token.body()).isEqualTo(200);
         JsonNode body = objectMapper.readTree(token.body());
-        assertThat(body.has("refresh_token")).as("no refresh token for a public client").isFalse();
+        String refreshToken = body.path("refresh_token").asText();
+        assertThat(refreshToken).as("public clients get a refresh token").isNotBlank();
         JsonNode claims = claims(body.path("access_token").asText());
         assertThat(claims.path("roles").toString()).isEqualTo("[\"ADMIN_PHARMACIE\"]");
         assertThat(claims.path("aud").toString()).contains("platform-api");
+
+        // refresh in the browser: client_id only, no secret; the refresh token is rotated
+        HttpResponse<String> refreshed = publicForm("/oauth2/token",
+                "grant_type=refresh_token&client_id=pharmacy-sentinel&refresh_token=" + enc(refreshToken));
+        assertThat(refreshed.statusCode()).as(refreshed.body()).isEqualTo(200);
+        JsonNode renewed = objectMapper.readTree(refreshed.body());
+        String nextRefreshToken = renewed.path("refresh_token").asText();
+        assertThat(nextRefreshToken).isNotBlank().isNotEqualTo(refreshToken);
+        assertThat(claims(renewed.path("access_token").asText()).path("roles").toString())
+                .isEqualTo("[\"ADMIN_PHARMACIE\"]");
+        assertThat(publicForm("/oauth2/token", "grant_type=refresh_token&client_id=pharmacy-sentinel&refresh_token="
+                + enc(refreshToken)).statusCode()).as("a rotated refresh token works once").isEqualTo(400);
+        assertThat(publicForm("/oauth2/token", "grant_type=refresh_token&client_id=platform-dev-client&refresh_token="
+                + enc(nextRefreshToken)).statusCode()).as("confidential client without its secret").isEqualTo(401);
+
+        // logout: the app revokes its refresh token, which then stops working
+        assertThat(publicForm("/oauth2/revoke", "client_id=pharmacy-sentinel&token_type_hint=refresh_token&token="
+                + enc(nextRefreshToken)).statusCode()).isEqualTo(200);
+        assertThat(publicForm("/oauth2/token", "grant_type=refresh_token&client_id=pharmacy-sentinel&refresh_token="
+                + enc(nextRefreshToken)).statusCode()).isEqualTo(400);
 
         // an unregistered return URL is refused before any login page
         HttpClient browser = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
@@ -214,8 +235,16 @@ class LoginAndTokenIntegrationTest {
         assertThat(claims.path("etablissements").toString()).isEqualTo("[\"CHU_M_" + RUN + "\"]");
         assertThat(claims.path("inpe").asText()).isEqualTo(String.format("INPE%09d", id));
 
-        // removing one role keeps the account and the other role
+        // removing one role keeps the account and the other role; a refresh reflects it at once
+        HttpResponse<String> beforeRemoval = exchange(authorize(cin, email, true, null));
+        String refreshToken = objectMapper.readTree(beforeRemoval.body()).path("refresh_token").asText();
+        assertThat(refreshToken).as("confidential client gets a refresh token").isNotBlank();
         assertThat(api("DELETE", "/api/v1/ins/comptes/pharmaciens/" + id, null).statusCode()).isEqualTo(204);
+        HttpResponse<String> refreshed = tokenRequest("platform-dev-client", "dev-secret",
+                "grant_type=refresh_token&refresh_token=" + enc(refreshToken));
+        assertThat(refreshed.statusCode()).as(refreshed.body()).isEqualTo(200);
+        assertThat(claims(objectMapper.readTree(refreshed.body()).path("access_token").asText()).path("roles").toString())
+                .isEqualTo("[\"MEDECIN\"]");
         claims = claims(objectMapper.readTree(exchange(authorize(cin, email, true, null)).body())
                 .path("access_token").asText());
         assertThat(claims.path("roles").toString()).isEqualTo("[\"MEDECIN\"]");
@@ -326,6 +355,14 @@ class LoginAndTokenIntegrationTest {
         assertThat(claims.path("roles").toString()).isEqualTo("[\"PATIENT\",\"MEDECIN\"]");
         assertThat(claims.path("inpe").asText()).isEqualTo(String.format("INPE%09d", id));
         assertThat(claims.path("ins").asText()).isEqualTo(ins);
+    }
+
+    /** A form POST as a browser app sends it: no Authorization header. */
+    private HttpResponse<String> publicForm(String path, String form) throws Exception {
+        return http.send(HttpRequest.newBuilder(URI.create(url(path)))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(form))
+                .build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private void insertIdentity(String ins, String cnie, String statut, String mergedInto) {

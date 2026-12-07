@@ -72,14 +72,15 @@ identity:
       client-id: ${MDP_CLINIQUE_CLIENT_ID:ms-mdp-clinique}
       client-secret: ${MDP_CLINIQUE_CLIENT_SECRET:}
       access-token-ttl: ${MDP_CLINIQUE_CLIENT_ACCESS_TOKEN_TTL:15m}
-  # Login clients of the groups' frontends (authorization_code + PKCE S256). No client-secret = public
-  # client (code exchanged in the browser). Created only if it has at least one redirect URI
+  # Login clients of the groups' frontends (authorization_code + PKCE S256, rotated refresh tokens).
+  # No client-secret = public client (code exchanged and token refreshed in the browser). Created only if it has at least one redirect URI
   # (comma-separated, exact match with the redirect_uri the frontend sends).
   frontend-clients:
     pharmacy-sentinel:                # Pharmacy Sentinel (React, public client)
       client-id: ${SENTINEL_CLIENT_ID:pharmacy-sentinel}
       redirect-uris: ${SENTINEL_REDIRECT_URIS:}
       access-token-ttl: ${SENTINEL_ACCESS_TOKEN_TTL:15m}
+      refresh-token-ttl: ${SENTINEL_REFRESH_TOKEN_TTL:8h}   # rotated at each use
 
   # CIN + one-time-password login (every role except SUPER_ADMIN). The code is e-mailed through
   # SMTP_HOST; without it no code can be delivered (dev: logged instead, see application-dev.yml).

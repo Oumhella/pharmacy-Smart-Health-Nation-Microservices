@@ -165,9 +165,6 @@ les noms `inpe_praticien`, `date_soin` et `montant_total_facture`.
 `base_tnr` et `actes_ngap` sont repris de l’événement. Le score est
 enregistré dans `scoring` si les données nécessaires sont disponibles.
 Les événements historiques restent traités par les règles disponibles.
-En local, le gateway envoie `POST /api/v1/fraude/analyze` vers
-`http://localhost:8003/api/v1/fraud/analyze`. Configure
-`FRAUDE_SERVICE_URI` si le gateway tourne sur un autre réseau.
 
 Pour une FSE `PHARMACY`, la règle compare le patient, le statut de
 délivrance, la date locale de remise portée par le DPI et l’INPE du
@@ -280,3 +277,21 @@ d'une même FSE réutilise son orientation.
   `FRAUDE_INPE_TOKEN` et un `FRAUDE_INPE_PATH` contenant `{inpe}`.
   L’adaptateur attend deux dates ISO, `valid_from` et `valid_until`.
   Un contrôle incomplet reste en revue.
+
+## Découverte via Eureka
+
+Le Compose racine démarre `service-registry` avant l’API. L’API enregistre
+`MS-IA-FRAUDE`, renouvelle son bail toutes les 30 secondes et se réinscrit
+si Eureka a perdu son entrée. `GET /health` renvoie `{"status": "UP"}`,
+y compris pendant une indisponibilité du registre.
+
+La passerelle résout `lb://ms-ia-fraude` et réécrit
+`POST /api/v1/fraude/analyze` vers `/api/v1/fraud/analyze`. Pour utiliser
+le registre du Compose racine depuis une passerelle conteneurisée, relier
+la passerelle au réseau `smart-health-net` du projet Compose et régler
+son `EUREKA_URL` sur `http://service-registry:8761/eureka/`. Sur des hôtes
+distincts, utiliser l’URL du registre partagé et renseigner
+`EUREKA_INSTANCE_HOSTNAME` et `EUREKA_INSTANCE_IP_ADDRESS` avec les
+coordonnées accessibles depuis la passerelle. En développement sans
+registre, définir `EUREKA_ENABLED=false` pour l’API et
+`FRAUDE_SERVICE_URI=http://localhost:8003` pour la passerelle locale.

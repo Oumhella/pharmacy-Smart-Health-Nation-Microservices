@@ -21,6 +21,7 @@ import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -68,7 +69,7 @@ public class AccessTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingC
             return;
         }
         // All platform APIs (gateway and business services) validate this audience.
-        context.getClaims().audience(List.of(audience));
+        context.getClaims().audience(mutable(List.of(audience)));
 
         if (AuthorizationGrantType.CLIENT_CREDENTIALS.equals(context.getAuthorizationGrantType())) {
             return;
@@ -79,7 +80,7 @@ public class AccessTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingC
         List<String> roles = account.map(a -> a.rolesInOrder().stream().map(Role::name).toList())
                 .orElseGet(() -> userRoles(principal));
         if (!roles.isEmpty()) {
-            context.getClaims().claim(TokenClaims.ROLES, roles);
+            context.getClaims().claim(TokenClaims.ROLES, mutable(roles));
         }
         account.ifPresent(a -> addAccountClaims(context, a));
     }
@@ -101,7 +102,7 @@ public class AccessTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingC
         List<String> etablissements = affectations.listEtablissementsAutorises(account.getId()).stream()
                 .map(AffectationResponse::etablissementId)
                 .toList();
-        context.getClaims().claim(TokenClaims.ETABLISSEMENTS, etablissements);
+        context.getClaims().claim(TokenClaims.ETABLISSEMENTS, mutable(etablissements));
 
         String requested = requestedEtablissement(context.getAuthorization());
         if (requested != null) {
@@ -133,6 +134,16 @@ public class AccessTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingC
         }
         Object value = request.getAdditionalParameters().get(TokenClaims.ETABLISSEMENT_PARAMETER);
         return value instanceof String text && !text.isBlank() ? text.trim() : null;
+    }
+
+    /**
+     * List claims must be plain {@link ArrayList}s: the access token's claims are stored with the
+     * authorization (JSON, {@code oauth2_authorization}) and read back on a refresh, and Spring
+     * Security's Jackson allowlist rejects the JDK's immutable lists ({@code List.of}, {@code toList()}),
+     * which made every refresh fail with a 500.
+     */
+    private static List<String> mutable(List<String> values) {
+        return new ArrayList<>(values);
     }
 
     private static OAuth2AuthenticationException oauth2Error(String code, String description) {

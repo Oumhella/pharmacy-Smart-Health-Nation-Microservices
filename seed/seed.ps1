@@ -1,15 +1,17 @@
 <#
 .SYNOPSIS
-    Charge les données de démonstration idempotentes dans MySQL (ms-identite-ins)
-    et/ou PostgreSQL (ms-facturation-amo) via docker compose exec.
+    Charge les données de démonstration idempotentes dans les 3 bases G1 :
+    MySQL (ms-identite-ins), PostgreSQL (ms-facturation-amo) et PostgreSQL (ms-ia-fraude)
+    via docker compose exec.
 
 .EXAMPLE
     .\seed\seed.ps1
     .\seed\seed.ps1 -Target MySql
     .\seed\seed.ps1 -Target Postgres
+    .\seed\seed.ps1 -Target Fraude
 #>
 param(
-    [ValidateSet("All", "MySql", "Postgres")]
+    [ValidateSet("All", "MySql", "Postgres", "Fraude")]
     [string]$Target = "All"
 )
 
@@ -57,9 +59,32 @@ function Invoke-PostgresSeed {
     }
 }
 
+function Invoke-FraudeSeed {
+    $sqlFile = Join-Path $PSScriptRoot "postgres\02-ia-fraude-demo.sql"
+    $dbUser = if ($env:FRAUDE_POSTGRES_USER) { $env:FRAUDE_POSTGRES_USER } else { "fraude" }
+    $dbPass = if ($env:FRAUDE_POSTGRES_PASSWORD) { $env:FRAUDE_POSTGRES_PASSWORD } else { "fraude-dev" }
+    $dbName = if ($env:FRAUDE_POSTGRES_DB) { $env:FRAUDE_POSTGRES_DB } else { "db_ia_fraude" }
+
+    Write-Host "[seed] PostgreSQL ($dbName) via docker-compose.yml (postgres-fraude)..." -ForegroundColor Cyan
+    Push-Location $RepoRoot
+    try {
+        Get-Content -Raw -Encoding UTF8 $sqlFile |
+            docker compose exec -T -e "PGPASSWORD=$dbPass" postgres-fraude psql -v ON_ERROR_STOP=1 -U $dbUser -d $dbName
+        if ($LASTEXITCODE -ne 0) {
+            throw "Echec du seed PostgreSQL fraude (verifiez que docker compose up -d fraude-db-init a tourne)."
+        }
+        Write-Host "[seed] PostgreSQL Fraude OK." -ForegroundColor Green
+    } finally {
+        Pop-Location
+    }
+}
+
 if ($Target -eq "All" -or $Target -eq "MySql") {
     Invoke-MySqlSeed
 }
 if ($Target -eq "All" -or $Target -eq "Postgres") {
     Invoke-PostgresSeed
+}
+if ($Target -eq "All" -or $Target -eq "Fraude") {
+    Invoke-FraudeSeed
 }
