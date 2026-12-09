@@ -1,0 +1,11 @@
+{
+  "source": "certification",
+  "genere_le": "2026-12-05T22:00:00Z",
+  "elements": [
+    {"code": "ia_certifiees_total", "libelle": "IA médicales certifiées", "affichage": "kpi", "donnees": {"valeur": 12, "unite": "nombre"}},
+    {"code": "ia_suspendues_total", "libelle": "IA médicales suspendues", "affichage": "kpi", "donnees": {"valeur": 2, "unite": "nombre"}},
+    {"code": "delai_moyen_instruction_jours", "libelle": "Délai moyen d'instruction (jours)", "affichage": "kpi", "donnees": {"valeur": 18.4, "unite": "jours"}},
+    {"code": "dossiers_par_statut", "libelle": "Dossiers de certification par statut", "affichage": "barres", "donnees": {"categories": ["DRAFT","SUBMITTED","UNDER_REVIEW","COMPLEMENT_REQUESTED","IN_EVALUATION","EVALUATED","CERTIFIED","REJECTED"], "valeurs": [2,3,1,1,2,1,12,3]}},
+    {"code": "cas_suspension_ouverts", "libelle": "Cas de suspension ouverts (M2)", "affichage": "kpi", "donnees": {"valeur": 1, "unite": "nombre"}}
+  ]
+}

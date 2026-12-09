@@ -77,6 +77,7 @@ Package layout:
 | `FORWARD_HEADERS_STRATEGY` | `native` | How `X-Forwarded-*` headers are honoured. With `native`, Tomcat trusts them only from private-range or loopback proxies. |
 | `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` | *(unset)*; dev: `superadmin@smart-health.local` / `superadmin-dev-secret` | First platform administrator, created at startup when no active `SUPER_ADMIN` exists (section 11). Set both or neither; password min. 8 characters, never logged. |
 | `SUPER_ADMIN_NOM` / `SUPER_ADMIN_PRENOM` | `Administrateur` / `Plateforme` | Name of that account. |
+| `ETABLISSEMENTS_CODES` | G3's 9 codes (`CHU-FES-01` … `HOP-TNG-03`) | Établissement codes an affectation may use (comma-separated, case ignored), so the `etablissement_actif` claim is always one of G3's codes (`ms-entrepot-omop/data/etablissements.csv`). Empty: any code accepted. Unknown code: 400 `ETABLISSEMENT_INCONNU`. |
 | `SMTP_HOST` | *(unset)* | SMTP server that e-mails the one-time passwords. Unset: no code can be delivered (dev: logged instead). |
 | `SMTP_PORT` / `SMTP_USERNAME` / `SMTP_PASSWORD` / `SMTP_STARTTLS` | `587` / *(unset)* / *(unset)* / `true` | SMTP port, login (auth enabled when a username is set; password never logged) and STARTTLS (required when `true`). |
 | `OTP_MAIL_FROM` / `OTP_MAIL_SUBJECT` | `no-reply@smart-health.local` / `Votre code de connexion Smart Health` | Sender and subject of the OTP e-mail. |
@@ -96,9 +97,15 @@ Package layout:
 | `ENTREPOT_CLIENT_ID` / `ENTREPOT_CLIENT_SECRET` | `entrepot-omop` / dev: `entrepot-secret`; otherwise empty = not created | G3 data warehouse, scope `stats.read` (reads the groups' statistics through the gateway). |
 | `DPI_INGEST_CLIENT_ID` / `DPI_INGEST_CLIENT_SECRET` | `dpi-ingest` / dev: `dpi-ingest-secret`; otherwise empty = not created | G4 DPI, scope `entrepot.ingest` (pushes FHIR bundles to ms-entrepot-omop). |
 | `MDP_CLINIQUE_CLIENT_ID` / `MDP_CLINIQUE_CLIENT_SECRET` | `ms-mdp-clinique` / dev: `mdp-clinique-secret`; otherwise empty = not created | ms-mdp-clinique as an alert source, no scope: ms-macert-soc checks `sub = ms-mdp-clinique`. |
-| `ENTREPOT_CLIENT_ACCESS_TOKEN_TTL`, `DPI_INGEST_CLIENT_ACCESS_TOKEN_TTL`, `MDP_CLINIQUE_CLIENT_ACCESS_TOKEN_TTL` | `15m` | Their access-token lifetimes. |
+| `MACERT_SOC_CLIENT_ID` / `MACERT_SOC_CLIENT_SECRET` | `ms-macert-soc` / dev: `macert-soc-secret`; otherwise empty = not created | S3 ms-macert-soc, scope `comptes.lecture`: **read only** on the professional accounts (no patients, no super admins). |
+| `CERTIFICATION_DM_IA_CLIENT_ID` / `CERTIFICATION_DM_IA_CLIENT_SECRET` | `ms-certification-dm-ia` / dev: `certification-dm-ia-secret`; otherwise empty = not created | S2 ms-certification-dm-ia sending committee decisions to S3, no scope: ms-macert-soc checks `sub = ms-certification-dm-ia`. |
+| `<SOURCE>_CLIENT_ID` / `<SOURCE>_CLIENT_SECRET` for `IDENTITE_INS`, `IA_FRAUDE`, `CITIZEN_MULTILINGUAL`, `PHARMACY_SENTINEL_SERVICE`, `HEALTH_DATA_EXCHANGE` | `ms-identite-ins`, `ms-ia-fraude`, `ms-citizen-multilingual`, `ms-pharmacy-sentinel`, `ms-health-data-exchange` / dev: `<name without ms->-secret`; otherwise empty = not created | Alert sources of S3, no scope: ms-macert-soc accepts an alert only from a token whose `sub` is the exact service name. |
+| `ENTREPOT_CLIENT_ACCESS_TOKEN_TTL`, `DPI_INGEST_CLIENT_ACCESS_TOKEN_TTL`, `MDP_CLINIQUE_CLIENT_ACCESS_TOKEN_TTL`, `MACERT_SOC_CLIENT_ACCESS_TOKEN_TTL`, `CERTIFICATION_DM_IA_CLIENT_ACCESS_TOKEN_TTL` | `15m` | Their access-token lifetimes. |
 | **groups' frontend login clients** (each only if it has a redirect URI) | | |
 | `SENTINEL_CLIENT_ID` / `SENTINEL_REDIRECT_URIS` | `pharmacy-sentinel` / dev: `http://localhost:5173/auth/callback`; otherwise empty = not created | Pharmacy Sentinel (React), **public** client: authorization code + PKCE S256, no secret, rotated refresh tokens (`SENTINEL_REFRESH_TOKEN_TTL`, default `8h`). Comma-separated exact return URLs. |
+| `G1_PORTAL_CLIENT_ID` / `G1_PORTAL_REDIRECT_URIS` | `g1-portal` / dev: `http://localhost:5174/auth/callback,http://localhost:5173/auth/callback`; otherwise empty = not created | G1 frontends (space-selector-ui, g1-portal-ui: each logs in with it; the second gets in without CIN / code while the identity session lasts), **public** client, same settings as `pharmacy-sentinel` (`G1_PORTAL_REFRESH_TOKEN_TTL`, default `8h`). `G1_PORTAL_POST_LOGOUT_REDIRECT_URIS` (dev: `http://localhost:5174/`): pages the browser may return to after `/connect/logout`. |
+| `SUPERVISION_CLIENT_ID` / `SUPERVISION_REDIRECT_URIS` | `supervision-dashboard` / dev: `http://localhost:5175/auth/callback`; otherwise empty = not created | Super admin supervision screen, **public** client, same settings as `pharmacy-sentinel` (`SUPERVISION_REFRESH_TOKEN_TTL`, default `8h`). `SUPERVISION_POST_LOGOUT_REDIRECT_URIS` (dev: `http://localhost:5175/`, otherwise empty): pages the browser may return to after `/connect/logout`. |
+| `MACERT_FRONT_CLIENT_ID` / `MACERT_FRONT_REDIRECT_URIS` | `macert-soc` / dev: `http://localhost:5176/auth/callback`; otherwise empty = not created | S3 ms-macert-soc frontend (G4), **public** client, same settings as `pharmacy-sentinel` (`MACERT_FRONT_REFRESH_TOKEN_TTL`, default `8h`). `MACERT_FRONT_POST_LOGOUT_REDIRECT_URIS` (default empty): pages the browser may return to after `/connect/logout`. |
 | **docker-compose.yml** | | |
 | `MYSQL_DATABASE` / `MYSQL_ROOT_PASSWORD` / `MYSQL_HOST_PORT` | `identity_db` / `root-dev-only` / `3306` | MySQL container (bound to `127.0.0.1`). It also uses `DB_USERNAME` and `DB_PASSWORD`. Deployment values: [.env.example](.env.example). |
 | **integration test** | | |
@@ -155,7 +162,8 @@ All of these are also reachable through the gateway (`http://localhost:8080/...`
 | `GET /oauth2/jwks` | JWK Set (public key only, with `kid`) |
 | `GET /.well-known/openid-configuration`, `/.well-known/oauth-authorization-server` | Discovery metadata |
 | `POST /oauth2/introspect`, `POST /oauth2/revoke` | Introspection and revocation (client authentication required) |
-| `GET /userinfo`, `/connect/logout` | OIDC UserInfo and RP-initiated logout (not routed through the gateway yet) |
+| `GET /userinfo` | OIDC UserInfo (not routed through the gateway) |
+| `GET /connect/logout?id_token_hint=…&post_logout_redirect_uri=…` | OIDC logout for the frontends: ends the identity session (so the next login asks for the CIN again) and returns to a `post-logout-redirect-uris` page of the client. Routed through the gateway |
 | `GET /login`, `POST /login/otp/send` | Login step 1: CIN form, sends the one-time code (administrators: e-mail + password form, `POST /login`) |
 | `GET /login/otp`, `POST /login/otp` | Login step 2: one-time code form and check |
 | `POST /logout` | Logout |
@@ -192,9 +200,9 @@ A single-element `aud` is serialized as a string (`"aud":"platform-api"`). RFC 7
 
 | Test class | Needs DB | Covers |
 |---|---|---|
-| `AuthorizationServerIntegrationTest` (9) | **yes** | Flyway migrations applied, dev client seeded with a `{bcrypt}` secret, `client_credentials` token (`iss`, `aud`, `kid`, 15 min TTL, persisted), wrong secret → 401, JWKS without private parts, discovery issuer, ping 200/401, HTML authorize → 302 `/login`, public health. |
+| `AuthorizationServerIntegrationTest` (11) | **yes** | Flyway migrations applied, dev client seeded with a `{bcrypt}` secret, `client_credentials` token (`iss`, `aud`, `kid`, 15 min TTL, persisted), wrong secret → 401, JWKS without private parts, discovery issuer, ping 200/401, authorize (HTML or `*/*`) → 302 `/login`, token/revoke/introspect with no identifiable client → 401 `invalid_client` (never the login page, whatever the `Accept`), public health. |
 | `ComptesIntegrationTest` (9) | **yes** | Account API over HTTP on the real schema: lifecycle with affectations and soft delete, receptionist single active affectation, declarant service rule, mandate dates (service + CHECK constraint), role injection ignored, scope / role required, super admin bootstrap and rules, one person with several roles (role added by CIN, conflicts, removing one role deletes only its data, unique CIN), seeded INPE identical in `medecin` and `pharmacien`, ADMIN_PHARMACIE / ANALYSTE_FRAUDE / AGENT_AMO accounts. |
-| `LoginAndTokenIntegrationTest` (10) | **yes** | Other groups' machine clients get tokens with their own scope only; public frontend client (`pharmacy-sentinel`): PKCE login without secret, refresh with `client_id` only and rotation (old refresh token refused, another client refused), revocation on logout, unknown return URL and missing PKCE refused; confidential client refresh reflecting a removed role; real browser flow: CIN + one-time password → code → token with `roles`, `uid`, `sub`, `email`, `inpe`, `etablissements`, `etablissement_actif`; several roles in one token and removal reflected; unauthorised établissement refused; wrong code, unknown CIN, password form for non-admins and deactivated accounts refused; super admin e-mail + password (no `inpe`); patient account created from an INS, patient login with the `ins` claim (merge followed), doctor who is also a patient (`inpe` + `ins`). |
+| `LoginAndTokenIntegrationTest` (14) | **yes** | Other groups' machine clients get tokens with their own scope only; `ms-macert-soc` (`comptes.lecture`) reads professional accounts but every write, patient and super-admin endpoint answers 403; `ms-certification-dm-ia` and the five S3 alert sources (no scope, `sub` = service name) cannot read accounts; `macert-soc` frontend PKCE login + refresh; `g1-portal` login + refresh on its own return URL (its refresh token refused to another client); `supervision-dashboard`: super admin e-mail + password login, PKCE, refresh; public frontend client (`pharmacy-sentinel`): PKCE login without secret, refresh with `client_id` only and rotation (old refresh token refused, another client refused), revocation on logout, unknown return URL and missing PKCE refused; confidential client refresh reflecting a removed role; real browser flow: CIN + one-time password → code → token with `roles`, `uid`, `sub`, `email`, `inpe`, `etablissements`, `etablissement_actif`; several roles in one token and removal reflected; unauthorised établissement refused; wrong code, unknown CIN, password form for non-admins and deactivated accounts refused; super admin e-mail + password (no `inpe`); patient account created from an INS, patient login with the `ins` claim (merge followed), doctor who is also a patient (`inpe` + `ins`). |
 | `Lot3EndpointsIntegrationTest` (7), `MatchApiIntegrationTest` (6), `PatientRepositoryMatchingTest` (5) | **yes** | LOT 3 patient/consent/lifecycle endpoints and LOT 2 identity matching on MySQL; a patient-only token reads only its own identity (no other INS, no CNIE lookup, no matching). |
 | `OtpServiceTest` (8) | no | Code sent and stored hashed, single use, refused after max attempts, the resend cooldown still applying after that lockout, expiry, resend cooldown, nothing sent for unknown / inactive / admin accounts or bad CIN, delivery failure propagated. |
 | `MultiRoleAccountTest` (10) | no | Role added to the account of an existing CIN, same e-mail required, role twice, deactivated account, admin accounts exclusive, e-mail conflicts, role removal vs last role, CIN change conflicts. |
@@ -224,7 +232,7 @@ If neither is available, those 47 tests are reported as **skipped**, not passed.
 - **Dev-only:** the `dev` profile (ephemeral key, seeded `platform-dev-client` / `dev-secret`), the DB defaults `identity`/`identity`, the compose credentials, the `http://` URLs, and the test keystore. Outside `dev`, clients are seeded **only** with `SEED_CLIENTS=true` and explicit secrets (no defaults, startup fails otherwise).
 - **Login:** CIN + one-time password for every role except `SUPER_ADMIN` (e-mail + password, bcrypt). Only ACTIF accounts can log in; deactivated accounts' refresh tokens stop working (checked at every token issuance).
 - **One-time passwords:** random 6-digit codes from `SecureRandom`, stored only as a bcrypt hash, one pending code per account, valid 5 min, single use, refused after 5 wrong attempts, at most one new code per minute per account (a lockout does not reset that delay, so at most 5 guesses per minute). The answer to "send a code" is identical whether or not the CIN exists, and the CIN is kept in the server session between the two steps (never taken from the code form). CSRF protection applies to both steps.
-- **Account management** (`/api/v1/ins/comptes/**`) requires a `SUPER_ADMIN` user token or the scope `comptes.gestion` (method security). In dev only the seeded back-office client has the scope. `/comptes/super-admins` accepts `SUPER_ADMIN` users only, so a machine client can never create an administrator. `/comptes/patients` also accepts `RECEPTIONNISTE` users, who may change only accounts whose sole role is PATIENT.
+- **Account management** (`/api/v1/ins/comptes/**`) requires a `SUPER_ADMIN` user token or the scope `comptes.gestion` (method security). In dev only the seeded back-office client has the scope. The read-only scope `comptes.lecture` (S3's `ms-macert-soc`) allows the `GET` endpoints of the professional accounts only: no write, no `/comptes/patients`, no `/comptes/super-admins`. `/comptes/super-admins` accepts `SUPER_ADMIN` users only, so a machine client can never create an administrator. `/comptes/patients` also accepts `RECEPTIONNISTE` users, who may change only accounts whose sole role is PATIENT.
 - **Patient tokens:** a token whose only role is PATIENT may read `GET /api/v1/ins/{ins}` and the consent of its own `ins` only; `/by-cnie/**` and `POST /match` answer 403. Professionals keep their access, including a person who is both patient and professional.
 - **Super admin bootstrap:** never promotes an existing account of another role (startup fails instead), never overwrites the password of an active super admin, and the last active super admin cannot be deactivated (`422 DERNIER_SUPER_ADMIN`). Recovery when no administrator is left: set `SUPER_ADMIN_*` and restart (an inactive super admin with that e-mail is reactivated with the new password).
 - **Errors** never expose stack traces or internal messages; 5xx are logged with the `correlation_id` returned to the client. Every log line written during a request carries it (`[cid=…]`), including one access line per request (`com.g1.msidentiteins.access`: method, path without query string, status, duration; `/actuator/**` excluded; `LOG_LEVEL_ACCESS=OFF` disables it).
@@ -284,6 +292,7 @@ Other stacks (FastAPI, NestJS, Go) should use a JOSE library that verifies RS256
 |---|---|---|---|
 | `SUPER_ADMIN` user (logged in, `roles: ["SUPER_ADMIN"]`) | yes | yes | yes |
 | Machine client with scope **`comptes.gestion`** (dev: `platform-backoffice`) | yes | yes | **no** (403) |
+| Machine client with scope **`comptes.lecture`** (`ms-macert-soc`) | `GET` only (writes: 403) | **no** (403) | **no** (403) |
 | `RECEPTIONNISTE` user | 403 | yes (changes only patient-only accounts) | 403 |
 | Any other token | 403 | 403 | 403 |
 
@@ -323,6 +332,9 @@ Other stacks (FastAPI, NestJS, Go) should use a JOSE library that verifies RS256
 | `entrepot-omop` | `stats.read` | G3 data warehouse, to read the groups' statistics | the gateway on `/api/v1/identite/stats`, `/api/v1/amo/stats`, `/api/v1/fraude/stats` |
 | `dpi-ingest` | `entrepot.ingest` | G4 DPI, to push FHIR bundles to `POST /api/v1/entrepot/ingest/fhir` | ms-entrepot-omop |
 | `ms-mdp-clinique` | *(none)* | ms-mdp-clinique, to send security alerts to `POST /api/v1/macert/evenements` | ms-macert-soc, on `sub = ms-mdp-clinique` (a client_credentials token's `sub` is its `client_id`) |
+| `ms-macert-soc` | `comptes.lecture` | S3 ms-macert-soc, to read CERT analysts, referents and other professional accounts (`GET /api/v1/ins/comptes/**`) | ms-identite-ins (method security): GET only, never patients or super admins |
+| `ms-certification-dm-ia` | *(none)* | S2 ms-certification-dm-ia, to send committee decisions to S3 | ms-macert-soc, on `sub = ms-certification-dm-ia` |
+| `ms-identite-ins`, `ms-ia-fraude` (G1), `ms-citizen-multilingual`, `ms-pharmacy-sentinel` (G2), `ms-health-data-exchange` (G5) | *(none)* | each service, to send security alerts to `POST /api/v1/macert/evenements` | ms-macert-soc, on `sub` = the service name |
 
 Token: `POST http://<gateway>/oauth2/token` with HTTP Basic `client_id:client_secret` and `grant_type=client_credentials&scope=<scope>`. A scope the client was not given is refused (`400 invalid_scope`). To add a client, add an entry under `identity.service-clients` and its secret variable. At every start, existing clients are brought in line with the configuration (new secret, scopes, return URLs, lifetimes); nothing changes when the configuration is unchanged.
 
@@ -332,6 +344,9 @@ Token: `POST http://<gateway>/oauth2/token` with HTTP Basic `client_id:client_se
 |---|---|---|
 | `platform-dev-client` | confidential (secret, refresh tokens) | `DEV_CLIENT_REDIRECT_URI` |
 | `pharmacy-sentinel` | **public**: the React app exchanges the code and refreshes the token itself, PKCE S256, no secret | `http://localhost:5173/auth/callback` |
+| `g1-portal` | **public**, same as `pharmacy-sentinel`: the G1 frontends (space-selector-ui, g1-portal-ui); logout through `/connect/logout` | `http://localhost:5174/auth/callback`, `http://localhost:5173/auth/callback` |
+| `supervision-dashboard` | **public**, same as `pharmacy-sentinel`: the super admin supervision screen (the super admin logs in with e-mail + password) | `http://localhost:5175/auth/callback` |
+| `macert-soc` | **public**, same as `pharmacy-sentinel`: the S3 ms-macert-soc frontend (G4) | `http://localhost:5176/auth/callback` |
 
 Flow for a public client: `GET <gateway>/oauth2/authorize?response_type=code&client_id=pharmacy-sentinel&scope=openid&redirect_uri=<return URL>&state=<random>&code_challenge=<S256 of the verifier>&code_challenge_method=S256`, user logs in (CIN + e-mail code), the browser comes back to `<return URL>?code=...&state=...`, then `POST <gateway>/oauth2/token` (form: `grant_type=authorization_code`, `client_id`, `code`, `redirect_uri`, `code_verifier`; no Authorization header). The response also carries a `refresh_token`. Before the access token expires (15 min), the app sends `POST <gateway>/oauth2/token` with `grant_type=refresh_token`, `client_id`, `refresh_token` (no secret) and gets a new access token **and a new refresh token**: each refresh token works once (rotation) and expires after 8 h without use, so an active user stays logged in. A deactivated account cannot refresh. On logout, `POST <gateway>/oauth2/revoke` with `client_id`, `token=<refresh token>`, `token_type_hint=refresh_token`. Keep the refresh token in memory or `sessionStorage`, never in a URL or log. Spring Authorization Server does not give public clients refresh tokens by default; `RotatingRefreshTokenGenerator` and `PublicClientRefreshAuthentication` enable it for these two requests only. The frontend's origin must be in the gateway's `CORS_ALLOWED_ORIGINS` (default includes `http://localhost:5173`). The return URL must match exactly; to add a frontend, add an entry under `identity.frontend-clients`.
 
@@ -342,7 +357,7 @@ TOKEN=$(curl -s -u platform-backoffice:backoffice-secret -d grant_type=client_cr
   http://localhost:8080/oauth2/token | python -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
 curl -s -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" http://localhost:8080/api/v1/ins/comptes/medecins \
   -d '{"compte": {"nom": "Benali", "prenom": "Karim", "cin": "AB123456", "email": "dr@example.ma", "telephone": "+212612345678"},
-       "specialite": "Cardiologie", "affectations": [{"etablissement_id": "CHU_RABAT", "service_affectation": "Cardiologie"}]}'
+       "specialite": "Cardiologie", "affectations": [{"etablissement_id": "CHU-RAB-01", "service_affectation": "Cardiologie"}]}'
 ```
 
 **Login** (frontends): OAuth2 authorization code + PKCE with `platform-dev-client` (dev). The authorize request sends the browser to the login pages (through the gateway at `/login/**`):
@@ -355,7 +370,7 @@ Administrators open "Administrateur" on the same page and use **e-mail + passwor
 ```
 GET /oauth2/authorize?response_type=code&client_id=platform-dev-client&scope=openid
     &redirect_uri=http://localhost:3000/callback&code_challenge=...&code_challenge_method=S256&state=...
-    &etablissement_id=CHU_RABAT
+    &etablissement_id=CHU-RAB-01
 ```
 
 **Access-token claims** for user logins (`client_credentials` tokens only carry `scope`):
@@ -397,7 +412,7 @@ Every error from `/api/**` (business rules, validation, missing or invalid token
 
 | Status | Meaning | Codes |
 |---|---|---|
-| 400 | Invalid request | `VALIDATION_ERROR`, `MALFORMED_REQUEST`, `MISSING_PARAMETER`, `INVALID_PARAMETER`, `INVALID_SORT`; business: `DATES_MANDAT_INVALIDES`, `SERVICE_AFFECTATION_INVALIDE`, `INVALID_INS`, `INVALID_CNIE`, `SAME_INS` |
+| 400 | Invalid request | `VALIDATION_ERROR`, `MALFORMED_REQUEST`, `MISSING_PARAMETER`, `INVALID_PARAMETER`, `INVALID_SORT`; business: `DATES_MANDAT_INVALIDES`, `SERVICE_AFFECTATION_INVALIDE`, `ETABLISSEMENT_INCONNU`, `INVALID_INS`, `INVALID_CNIE`, `SAME_INS` |
 | 401 | Missing or invalid token | `UNAUTHENTICATED` |
 | 403 | Authenticated but not allowed | `FORBIDDEN` |
 | 404 | Not found | `RESOURCE_NOT_FOUND`; business: `COMPTE_INTROUVABLE`, `AFFECTATION_INTROUVABLE`, `INS_NOT_FOUND`, `SOURCE_INS_NOT_FOUND`, `TARGET_INS_NOT_FOUND` |

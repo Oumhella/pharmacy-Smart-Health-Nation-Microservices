@@ -8,19 +8,14 @@ export interface DecodedToken {
 const LOCAL_DEV_MOCK_TOKEN =
   "eyJhbGciOiJub25lIiwidHlwIjoiSldU.eyJyb2xlcyI6WyJDSEVSQ0hFVVIiLCJDT01JVEVfUkVDSEVSQ0hFIl0sImVtYWlsIjoibmFkaWEuZWxtYW5zb3VyaUBleGFtcGxlLnRlc3QiLCJuYW1lIjoiRHIuIE5hZGlhIEVsIE1hbnNvdXJpIiwib3JnYW5pemF0aW9uIjoiQ0hVIElibiBTaW5hIOKAkyBSYWJhdCJ9.dev-mock-signature";
 
+/** Design work without the backend: `VITE_USE_MOCK_TOKEN=true npm run dev` (dev server only). */
+export const USE_MOCK_TOKEN = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK_TOKEN === "true";
+
+/** The current access token (kept in sessionStorage by ./oidc), or the mock one when enabled. */
 export function getToken(): string | null {
-  const token = window.sessionStorage.getItem("token") || window.localStorage.getItem("token");
+  const token = window.sessionStorage.getItem("token");
   if (token) return token;
-  if (import.meta.env.DEV) {
-    return LOCAL_DEV_MOCK_TOKEN;
-  }
-
-  return window.localStorage.getItem("token");
-}
-
-export function clearToken(): void {
-  window.sessionStorage.removeItem("token");
-  window.localStorage.removeItem("token");
+  return USE_MOCK_TOKEN ? LOCAL_DEV_MOCK_TOKEN : null;
 }
 
 export function decodeToken(token: string): DecodedToken {

@@ -29,19 +29,19 @@ INSERT IGNORE INTO patient (
 
 -- 3. Identifiants locaux hospitaliers (IPP), résolus par INS pour éviter toute dépendance à l'AUTO_INCREMENT
 INSERT IGNORE INTO local_identifier (establishment_code, ipp, patient_id)
-SELECT 'CHU_RABAT', 'IPP-104', id FROM patient WHERE ins = 'INS-MA-2026-88492014';
+SELECT 'CHU-RAB-01', 'IPP-104', id FROM patient WHERE ins = 'INS-MA-2026-88492014';
 
 INSERT IGNORE INTO local_identifier (establishment_code, ipp, patient_id)
-SELECT 'CHU_CASA', 'IPP-872', id FROM patient WHERE ins = 'INS-MA-2026-88492014';
+SELECT 'HOP-RAB-02', 'IPP-872', id FROM patient WHERE ins = 'INS-MA-2026-88492014';
 
 INSERT IGNORE INTO local_identifier (establishment_code, ipp, patient_id)
-SELECT 'CLINIQUE_AGDAL', 'IPP-309', id FROM patient WHERE ins = 'INS-MA-2026-88492099';
+SELECT 'HOP-RAB-03', 'IPP-309', id FROM patient WHERE ins = 'INS-MA-2026-88492099';
 
 INSERT IGNORE INTO local_identifier (establishment_code, ipp, patient_id)
-SELECT 'CHU_FES', 'IPP-512', id FROM patient WHERE ins = 'INS-MA-2026-77120345';
+SELECT 'CHU-FES-01', 'IPP-512', id FROM patient WHERE ins = 'INS-MA-2026-77120345';
 
 INSERT IGNORE INTO local_identifier (establishment_code, ipp, patient_id)
-SELECT 'CHU_TANGER', 'IPP-640', id FROM patient WHERE ins = 'INS-MA-2026-66310982';
+SELECT 'HOP-TNG-01', 'IPP-640', id FROM patient WHERE ins = 'INS-MA-2026-66310982';
 
 -- 4. Consentements Loi 09-08
 INSERT IGNORE INTO consent_record (ins, care_allowed, ai_training_allowed, source, updated_by, updated_at) VALUES

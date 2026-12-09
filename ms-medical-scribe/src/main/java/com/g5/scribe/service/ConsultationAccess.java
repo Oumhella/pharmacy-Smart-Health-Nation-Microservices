@@ -10,9 +10,10 @@ import java.util.List;
 public class ConsultationAccess {
  private final Environment env;private final DoctorIdentity identity;
  public ConsultationAccess(Environment env,DoctorIdentity identity){this.env=env;this.identity=identity;}
+ public String scopedPatient(){return null;}
  public List<ConsultationContext> authorized(){
   String doctor=identity.requireDoctor();
-  if(!env.acceptsProfiles(Profiles.of("local","test")))throw new ScribeException(HttpStatus.SERVICE_UNAVAILABLE,"Contrats G1/G4 requis pour verifier la consultation et l'etablissement");
+  if(!"mock".equals(env.getProperty("scribe.auth.mode","g1"))||!env.acceptsProfiles(Profiles.of("local","test")))throw new ScribeException(HttpStatus.SERVICE_UNAVAILABLE,"Connecteur Health Data Exchange requis pour verifier la consultation et l'etablissement");
   return List.of(new ConsultationContext("INS-FICTIF-001","CONSULT-FICTIVE-001","Amine El Mansouri (fictif)","2026-12-05T09:00:00+01:00",doctor,"CHU de demonstration G5 - Rabat (fictif)","Toux - scenario fictif","Non disponibles : connecteur G4 non configure",true,"Consultation externe (démonstration)"),
    new ConsultationContext("INS-FICTIF-002","CONSULT-FICTIVE-002","Salma Bennani (fictive)","2026-12-05T10:00:00+01:00",doctor,"CHU de demonstration G5 - Rabat (fictif)","Suivi - scenario fictif","Non disponibles : connecteur G4 non configure",true,"Consultation externe (démonstration)"));
  }

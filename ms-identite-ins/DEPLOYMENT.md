@@ -66,7 +66,14 @@ nano .env          # replace every CHANGE ME; random values: openssl rand -base6
 | `ENTREPOT_CLIENT_SECRET` | random, or empty to skip | Creates client `entrepot-omop` (scope `stats.read`) for the G3 data warehouse. Send the id and secret to G3 privately. |
 | `DPI_INGEST_CLIENT_SECRET` | random, or empty to skip | Creates client `dpi-ingest` (scope `entrepot.ingest`) for the G4 DPI, which pushes records to the warehouse. Send the id and secret to G4 privately. |
 | `MDP_CLINIQUE_CLIENT_SECRET` | random, or empty to skip | Creates client `ms-mdp-clinique` (no scope) that ms-mdp-clinique uses to send security alerts to ms-macert-soc. Send the secret to its team privately. |
+| `MACERT_SOC_CLIENT_SECRET` | random, or empty to skip | Creates client `ms-macert-soc` (scope `comptes.lecture`, read-only access to professional accounts) for S3. Send the secret to S3's team privately. |
+| `CERTIFICATION_DM_IA_CLIENT_SECRET` | random, or empty to skip | Creates client `ms-certification-dm-ia` (no scope) that S2 uses to send committee decisions to S3. Send the secret to **S2's** team privately. |
+| `IDENTITE_INS_CLIENT_SECRET`, `IA_FRAUDE_CLIENT_SECRET`, `CITIZEN_MULTILINGUAL_CLIENT_SECRET`, `PHARMACY_SENTINEL_SERVICE_CLIENT_SECRET`, `HEALTH_DATA_EXCHANGE_CLIENT_SECRET` | random, or empty to skip | Create the S3 alert-source clients `ms-identite-ins`, `ms-ia-fraude`, `ms-citizen-multilingual`, `ms-pharmacy-sentinel`, `ms-health-data-exchange` (no scope). Set one only when that service is ready to send alerts; send each secret to the team that owns the service. |
 | `SENTINEL_REDIRECT_URIS` | Pharmacy Sentinel's callback on the server, or empty to skip | Creates the public login client `pharmacy-sentinel` (PKCE, no secret). Add Sentinel's origin to the gateway's `CORS_ALLOWED_ORIGINS` too. |
+| `G1_PORTAL_REDIRECT_URIS` | The G1 frontends' callbacks on the server (`http://<selector>/auth/callback`, …), or empty to skip | Creates the public login client `g1-portal` (PKCE, no secret). Add the frontends' origins to the gateway's `CORS_ALLOWED_ORIGINS` too. |
+| `G1_PORTAL_POST_LOGOUT_REDIRECT_URIS` | The selector's home page, e.g. `http://192.168.1.10:5174/` | Where the browser returns after logout (`/connect/logout`); must match exactly. |
+| `SUPERVISION_REDIRECT_URIS` | The supervision dashboard's callback on the server, or empty to skip | Creates the public login client `supervision-dashboard` (PKCE, no secret). Add its origin to the gateway's `CORS_ALLOWED_ORIGINS` too. Also set `SUPERVISION_POST_LOGOUT_REDIRECT_URIS` to its home page (`http://<host>:5175/`): the dashboard uses `/connect/logout`. |
+| `MACERT_FRONT_REDIRECT_URIS` | S3's frontend callback on the server, or empty to skip | Creates the public login client `macert-soc` (PKCE, no secret). Add its origin to the gateway's `CORS_ALLOWED_ORIGINS` too. |
 | `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` | your admin e-mail, 12+ characters | The first administrator, created at first start only (e-mail + password login). |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS`, `OTP_MAIL_FROM` | your mail server, e.g. `smtp.gmail.com`, `587`, account, app password, `true` | Everyone except the admin logs in with a code **sent by e-mail**. Without SMTP nobody but the admin can log in. |
 | `OTP_LOG_CODES` | `false` (`true` only for a classroom demo without SMTP) | `true` writes the codes to the container log instead (`docker logs ms-identite-ins`). |
@@ -92,7 +99,7 @@ The Maven build runs inside Docker and downloads every dependency (several hundr
 
 On the first start, expect in the log:
 1. Flyway migrating `identity_db` from version 1 to 8 (empty database: tables created).
-2. `Seeded OAuth2 client 'platform-dev-client'` and `'platform-backoffice'`, plus one line for each of `entrepot-omop`, `dpi-ingest`, `ms-mdp-clinique` whose secret is set.
+2. `Seeded OAuth2 client 'platform-dev-client'` and `'platform-backoffice'`, plus one line for each of `entrepot-omop`, `dpi-ingest`, `ms-mdp-clinique`, `ms-macert-soc`, `ms-certification-dm-ia` and the S3 alert sources whose secret is set, and for each of `pharmacy-sentinel`, `g1-portal`, `supervision-dashboard`, `macert-soc` whose redirect URIs are set.
 3. `Created SUPER_ADMIN account ...`.
 4. `Started MsIdentiteInsApplication`, then the Eureka registration (`DiscoveryClient_MS-IDENTITE-INS ... registration status: 204`).
 

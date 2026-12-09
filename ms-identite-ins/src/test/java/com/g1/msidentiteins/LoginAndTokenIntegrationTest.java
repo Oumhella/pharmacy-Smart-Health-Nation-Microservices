@@ -30,6 +30,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
@@ -191,13 +192,191 @@ class LoginAndTokenIntegrationTest {
         assertThat(location(noPkce)).as(noPkce.body()).startsWith(sentinel).contains("error=");
     }
 
+    /**
+     * S3 (ms-macert-soc) reads professional accounts with the read-only scope comptes.lecture: GET only,
+     * never create / update / deactivate, never patient or super-admin accounts. S2's client has no scope.
+     */
+    @Test
+    void macertSocServiceClientCanOnlyReadProfessionalAccounts() throws Exception {
+        HttpResponse<String> issued = tokenRequest("ms-macert-soc", "macert-soc-secret",
+                "grant_type=client_credentials&scope=comptes.lecture");
+        assertThat(issued.statusCode()).as(issued.body()).isEqualTo(200);
+        String read = objectMapper.readTree(issued.body()).path("access_token").asText();
+        JsonNode claims = claims(read);
+        assertThat(claims.path("scope").toString()).isEqualTo("[\"comptes.lecture\"]");
+        assertThat(claims.path("sub").asText()).isEqualTo("ms-macert-soc");
+        assertThat(claims.has("roles")).isFalse();
+        assertThat(tokenRequest("ms-macert-soc", "macert-soc-secret", "grant_type=client_credentials&scope=comptes.gestion")
+                .statusCode()).as("the management scope is not given to S3").isEqualTo(400);
+
+        // accounts to read: a CERT analyst (role table), a researcher (plain account), a doctor (affectations)
+        HttpResponse<String> analyst = api("POST", "/api/v1/ins/comptes/analystes-cert", """
+                {"compte": {"nom": "Cert", "prenom": "Analyste", "cin": "%s", "email": "cert.%s@example.ma"},
+                 "matricule_cert": "CERT-%s", "equipe_affectation": "TRIAGE"}
+                """.formatted(cin(9), RUN, RUN));
+        assertThat(analyst.statusCode()).as(analyst.body()).isEqualTo(201);
+        long analystId = objectMapper.readTree(analyst.body()).path("compte").path("id").asLong();
+        HttpResponse<String> researcher = api("POST", "/api/v1/ins/comptes/chercheurs", """
+                {"nom": "Lecture", "prenom": "Seule", "cin": "%s", "email": "lecture.%s@example.ma"}
+                """.formatted(cin(10), RUN));
+        assertThat(researcher.statusCode()).as(researcher.body()).isEqualTo(201);
+        long researcherId = objectMapper.readTree(researcher.body()).path("id").asLong();
+        long doctorId = createDoctor(cin(11), "lecture.medecin." + RUN + "@example.ma", "CHU-RAB-01");
+
+        // reads: allowed on every professional account endpoint
+        for (String path : List.of("/api/v1/ins/comptes/analystes-cert", "/api/v1/ins/comptes/analystes-cert/" + analystId,
+                "/api/v1/ins/comptes/chercheurs", "/api/v1/ins/comptes/chercheurs/" + researcherId,
+                "/api/v1/ins/comptes/medecins/" + doctorId, "/api/v1/ins/comptes/medecins/" + doctorId + "/affectations",
+                "/api/v1/ins/comptes/medecins/" + doctorId + "/etablissements-autorises",
+                "/api/v1/ins/comptes/declarants-hopital")) {
+            HttpResponse<String> response = apiAs(read, "GET", path, null);
+            assertThat(response.statusCode()).as(path + " " + response.body()).isEqualTo(200);
+        }
+        assertThat(apiAs(read, "GET", "/api/v1/ins/comptes/analystes-cert/" + analystId, null).body()).contains("CERT-" + RUN);
+
+        // writes: refused on every kind of endpoint
+        assertThat(apiAs(read, "POST", "/api/v1/ins/comptes/chercheurs", """
+                {"nom": "X", "prenom": "Y", "cin": "%s", "email": "x.%s@example.ma"}
+                """.formatted(cin(12), RUN)).statusCode()).isEqualTo(403);
+        assertThat(apiAs(read, "PATCH", "/api/v1/ins/comptes/chercheurs/" + researcherId, "{\"nom\": \"Pirate\"}")
+                .statusCode()).isEqualTo(403);
+        assertThat(apiAs(read, "DELETE", "/api/v1/ins/comptes/chercheurs/" + researcherId, null).statusCode()).isEqualTo(403);
+        assertThat(apiAs(read, "DELETE", "/api/v1/ins/comptes/analystes-cert/" + analystId, null).statusCode()).isEqualTo(403);
+        assertThat(apiAs(read, "PUT", "/api/v1/ins/comptes/analystes-cert/" + analystId + "/equipe",
+                "{\"equipe_affectation\": \"FORENSIC\"}").statusCode()).isEqualTo(403);
+        assertThat(apiAs(read, "POST", "/api/v1/ins/comptes/medecins/" + doctorId + "/affectations",
+                "{\"etablissement_id\": \"X\", \"service_affectation\": \"Y\"}").statusCode()).isEqualTo(403);
+        // patient and super-admin accounts: not readable with this scope
+        assertThat(apiAs(read, "GET", "/api/v1/ins/comptes/patients", null).statusCode()).isEqualTo(403);
+        assertThat(apiAs(read, "GET", "/api/v1/ins/comptes/super-admins", null).statusCode()).isEqualTo(403);
+        // nothing was changed
+        assertThat(api("GET", "/api/v1/ins/comptes/chercheurs/" + researcherId, null).body()).contains("Lecture");
+
+        // S2 -> S3: no scope, identified by sub; it cannot read accounts
+        HttpResponse<String> s2 = tokenRequest("ms-certification-dm-ia", "certification-dm-ia-secret", "grant_type=client_credentials");
+        assertThat(s2.statusCode()).as(s2.body()).isEqualTo(200);
+        String s2Token = objectMapper.readTree(s2.body()).path("access_token").asText();
+        assertThat(claims(s2Token).path("sub").asText()).isEqualTo("ms-certification-dm-ia");
+        assertThat(apiAs(s2Token, "GET", "/api/v1/ins/comptes/chercheurs", null).statusCode()).isEqualTo(403);
+
+        // S3's alert sources: no scope, sub = the exact service name S3 expects, no access to accounts
+        Map<String, String> alertSources = Map.of("ms-identite-ins", "identite-ins-secret", "ms-ia-fraude", "ia-fraude-secret",
+                "ms-citizen-multilingual", "citizen-multilingual-secret",
+                "ms-pharmacy-sentinel", "pharmacy-sentinel-service-secret",
+                "ms-health-data-exchange", "health-data-exchange-secret");
+        for (Map.Entry<String, String> source : alertSources.entrySet()) {
+            HttpResponse<String> alert = tokenRequest(source.getKey(), source.getValue(), "grant_type=client_credentials");
+            assertThat(alert.statusCode()).as(source.getKey() + " " + alert.body()).isEqualTo(200);
+            String alertToken = objectMapper.readTree(alert.body()).path("access_token").asText();
+            JsonNode alertClaims = claims(alertToken);
+            assertThat(alertClaims.path("sub").asText()).isEqualTo(source.getKey());
+            assertThat(alertClaims.path("aud").toString()).contains("platform-api");
+            assertThat(alertClaims.has("scope")).as(source.getKey() + " has no scope").isFalse();
+            assertThat(apiAs(alertToken, "GET", "/api/v1/ins/comptes/chercheurs", null).statusCode()).isEqualTo(403);
+            assertThat(tokenRequest(source.getKey(), source.getValue(), "grant_type=client_credentials&scope=comptes.lecture")
+                    .statusCode()).isEqualTo(400);
+        }
+    }
+
+    /** S3's frontend (G4): public client macert-soc, PKCE login on its own return URL (dev: port 5176). */
+    @Test
+    void macertSocFrontendLogsInWithPkce() throws Exception {
+        String front = "http://localhost:5176/auth/callback";
+        String email = "macert.front." + RUN + "@example.ma";
+        String cin = cin(13);
+        HttpResponse<String> created = api("POST", "/api/v1/ins/comptes/analystes-cert", """
+                {"compte": {"nom": "Front", "prenom": "Cert", "cin": "%s", "email": "%s"},
+                 "matricule_cert": "CERT-F-%s", "equipe_affectation": "TRIAGE"}
+                """.formatted(cin, email, RUN));
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+
+        PkceCode code = authorize(openLoginPage("macert-soc", front, null), cin, email, true);
+        assertThat(code).isNotNull();
+        HttpResponse<String> token = publicForm("/oauth2/token", "grant_type=authorization_code&client_id=macert-soc&code="
+                + code.code() + "&redirect_uri=" + enc(front) + "&code_verifier=" + code.verifier());
+        assertThat(token.statusCode()).as(token.body()).isEqualTo(200);
+        JsonNode body = objectMapper.readTree(token.body());
+        assertThat(claims(body.path("access_token").asText()).path("roles").toString()).isEqualTo("[\"ANALYSTE_CERT\"]");
+        HttpResponse<String> refreshed = publicForm("/oauth2/token",
+                "grant_type=refresh_token&client_id=macert-soc&refresh_token=" + enc(body.path("refresh_token").asText()));
+        assertThat(refreshed.statusCode()).as(refreshed.body()).isEqualTo(200);
+
+        HttpClient browser = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+        HttpResponse<String> noPkce = browser.send(htmlGet(url("/oauth2/authorize?response_type=code&client_id=macert-soc"
+                + "&scope=openid&redirect_uri=" + enc(front))), HttpResponse.BodyHandlers.ofString());
+        assertThat(location(noPkce)).as(noPkce.body()).startsWith(front).contains("error=");
+    }
+
+    /** The G1 frontends' public client: space-selector-ui logs in on its own return URL (dev: port 5174). */
+    @Test
+    void g1PortalPublicClientLogsInAndRefreshesOnItsOwnClientOnly() throws Exception {
+        String selector = "http://localhost:5174/auth/callback";
+        String email = "chercheur." + RUN + "@example.ma";
+        String cin = cin(8);
+        HttpResponse<String> created = api("POST", "/api/v1/ins/comptes/chercheurs", """
+                {"nom": "Portail", "prenom": "Chercheur", "cin": "%s", "email": "%s"}
+                """.formatted(cin, email));
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+
+        Map.Entry<Browser, String> start = openLoginPage("g1-portal", selector, null);
+        PkceCode code = authorize(start, cin, email, true);
+        assertThat(code).isNotNull();
+        HttpResponse<String> token = publicForm("/oauth2/token", "grant_type=authorization_code&client_id=g1-portal&code="
+                + code.code() + "&redirect_uri=" + enc(selector) + "&code_verifier=" + code.verifier());
+        assertThat(token.statusCode()).as(token.body()).isEqualTo(200);
+        JsonNode body = objectMapper.readTree(token.body());
+        assertThat(claims(body.path("access_token").asText()).path("roles").toString()).isEqualTo("[\"CHERCHEUR\"]");
+        String refreshToken = body.path("refresh_token").asText();
+        assertThat(refreshToken).isNotBlank();
+        String idToken = body.path("id_token").asText();
+        assertThat(idToken).as("scope openid gives an id_token (used as id_token_hint on logout)").isNotBlank();
+
+        // single sign-on: another G1 portal starting its own login in the same browser gets a code at once
+        HttpClient sameBrowser = start.getKey().client();
+        String portal = "http://localhost:5173/auth/callback";
+        String portalAuthorize = url("/oauth2/authorize?response_type=code&client_id=g1-portal&scope=openid&redirect_uri="
+                + enc(portal) + "&state=sso&code_challenge=" + challenge(randomVerifier()) + "&code_challenge_method=S256");
+        HttpResponse<String> sso = sameBrowser.send(htmlGet(portalAuthorize), HttpResponse.BodyHandlers.ofString());
+        assertThat(sso.statusCode()).isEqualTo(302);
+        assertThat(location(sso)).as("no CIN / code asked again").startsWith(portal).contains("code=");
+
+        // OIDC logout ends the identity session and returns to the registered page; the next login asks again
+        HttpResponse<String> logout = sameBrowser.send(htmlGet(url("/connect/logout?id_token_hint=" + enc(idToken)
+                + "&client_id=g1-portal&post_logout_redirect_uri=" + enc("http://localhost:5174/"))),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(logout.statusCode()).as(logout.body()).isEqualTo(302);
+        assertThat(location(logout)).isEqualTo("http://localhost:5174/");
+        HttpResponse<String> afterLogout = sameBrowser.send(htmlGet(portalAuthorize), HttpResponse.BodyHandlers.ofString());
+        assertThat(afterLogout.statusCode()).isEqualTo(302);
+        assertThat(location(afterLogout)).endsWith("/login");
+        // an unregistered post-logout page is refused
+        HttpResponse<String> badLogout = sameBrowser.send(htmlGet(url("/connect/logout?id_token_hint=" + enc(idToken)
+                + "&post_logout_redirect_uri=" + enc("http://evil.example/"))), HttpResponse.BodyHandlers.ofString());
+        assertThat(badLogout.statusCode()).isEqualTo(400);
+
+        // the refresh token belongs to g1-portal: another public client cannot use it
+        assertThat(publicForm("/oauth2/token", "grant_type=refresh_token&client_id=pharmacy-sentinel&refresh_token="
+                + enc(refreshToken)).statusCode()).isEqualTo(400);
+        HttpResponse<String> refreshed = publicForm("/oauth2/token",
+                "grant_type=refresh_token&client_id=g1-portal&refresh_token=" + enc(refreshToken));
+        assertThat(refreshed.statusCode()).as(refreshed.body()).isEqualTo(200);
+        assertThat(objectMapper.readTree(refreshed.body()).path("refresh_token").asText()).isNotBlank().isNotEqualTo(refreshToken);
+
+        // Sentinel's return URL is not one of g1-portal's
+        HttpClient browser = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+        HttpResponse<String> wrong = browser.send(htmlGet(url("/oauth2/authorize?response_type=code&client_id=g1-portal"
+                + "&scope=openid&redirect_uri=" + enc("http://localhost:5173/sentinel/callback") + "&code_challenge="
+                + challenge(randomVerifier()) + "&code_challenge_method=S256")), HttpResponse.BodyHandlers.ofString());
+        assertThat(wrong.statusCode()).isEqualTo(400);
+    }
+
     @Test
     void doctorLogsInWithCinAndOneTimePasswordAndGetsAccountClaims() throws Exception {
         String email = "dr.login." + RUN + "@example.ma";
         String cin = cin(1);
-        long id = createDoctor(cin, email, "CHU_A_" + RUN, "CHU_B_" + RUN);
+        long id = createDoctor(cin, email, "CHU-RAB-01", "CHU-FES-01");
 
-        PkceCode code = authorize(cin.toLowerCase(), email, true, "CHU_B_" + RUN);
+        PkceCode code = authorize(cin.toLowerCase(), email, true, "CHU-FES-01");
         assertThat(code).as("login should succeed").isNotNull();
         HttpResponse<String> token = exchange(code);
         assertThat(token.statusCode()).as(token.body()).isEqualTo(200);
@@ -209,8 +388,8 @@ class LoginAndTokenIntegrationTest {
         assertThat(claims.path("email").asText()).isEqualTo(email);
         assertThat(claims.path("inpe").asText()).as("seeded INPE next to uid / email / roles")
                 .isEqualTo(String.format("INPE%09d", id));
-        assertThat(claims.path("etablissements").toString()).contains("CHU_A_" + RUN, "CHU_B_" + RUN);
-        assertThat(claims.path("etablissement_actif").asText()).isEqualTo("CHU_B_" + RUN);
+        assertThat(claims.path("etablissements").toString()).contains("CHU-RAB-01", "CHU-FES-01");
+        assertThat(claims.path("etablissement_actif").asText()).isEqualTo("CHU-FES-01");
         assertThat(claims.path("aud").toString()).contains("platform-api");
     }
 
@@ -218,7 +397,7 @@ class LoginAndTokenIntegrationTest {
     void personWithSeveralRolesGetsThemAllInTheToken() throws Exception {
         String email = "multi." + RUN + "@example.ma";
         String cin = cin(2);
-        long id = createDoctor(cin, email, "CHU_M_" + RUN);
+        long id = createDoctor(cin, email, "HOP-RAB-02");
         HttpResponse<String> added = api("POST", "/api/v1/ins/comptes/pharmaciens", """
                 {"nom": "Ignored", "prenom": "Ignored", "cin": "%s", "email": "%s"}
                 """.formatted(cin, email));
@@ -232,7 +411,7 @@ class LoginAndTokenIntegrationTest {
                 .path("access_token").asText());
         assertThat(claims.path("roles").toString()).isEqualTo("[\"MEDECIN\",\"PHARMACIEN\"]");
         assertThat(claims.path("uid").asText()).isEqualTo(String.valueOf(id));
-        assertThat(claims.path("etablissements").toString()).isEqualTo("[\"CHU_M_" + RUN + "\"]");
+        assertThat(claims.path("etablissements").toString()).isEqualTo("[\"HOP-RAB-02\"]");
         assertThat(claims.path("inpe").asText()).isEqualTo(String.format("INPE%09d", id));
 
         // removing one role keeps the account and the other role; a refresh reflects it at once
@@ -254,9 +433,9 @@ class LoginAndTokenIntegrationTest {
     void requestingAnUnauthorisedEtablissementIsRefusedAtTokenIssuance() throws Exception {
         String email = "dr.etab." + RUN + "@example.ma";
         String cin = cin(3);
-        createDoctor(cin, email, "CHU_C_" + RUN);
+        createDoctor(cin, email, "HOP-TNG-01");
 
-        HttpResponse<String> token = exchange(authorize(cin, email, true, "CHU_OTHER"));
+        HttpResponse<String> token = exchange(authorize(cin, email, true, "HOP-TNG-03"));
 
         assertThat(token.statusCode()).isEqualTo(400);
         assertThat(objectMapper.readTree(token.body()).path("error").asText()).isEqualTo("invalid_request");
@@ -266,7 +445,7 @@ class LoginAndTokenIntegrationTest {
     void wrongCodeUnknownCinPasswordFormAndDeactivatedAccountCannotLogIn() throws Exception {
         String email = "dr.off." + RUN + "@example.ma";
         String cin = cin(4);
-        long id = createDoctor(cin, email, "CHU_D_" + RUN);
+        long id = createDoctor(cin, email, "HOP-TNG-02");
 
         assertThat(authorize(cin, email, false, null)).as("wrong code").isNull();
         assertThat(authorize(String.format("ZZ%06d", RUN_NUM), "nobody@example.ma", true, null)).as("unknown CIN").isNull();
@@ -289,6 +468,54 @@ class LoginAndTokenIntegrationTest {
         assertThat(claims.has("inpe")).as("only MEDECIN / PHARMACIEN have an INPE").isFalse();
 
         assertThat(passwordLogin("superadmin@smart-health.local", "wrong-password")).isNull();
+    }
+
+    /** The super admin's supervision screen: public client, e-mail + password login, PKCE, rotated refresh token. */
+    @Test
+    void supervisionDashboardPublicClientLetsTheSuperAdminLogIn() throws Exception {
+        String dashboard = "http://localhost:5175/auth/callback";
+        var start = openLoginPage("supervision-dashboard", dashboard, null);
+        PkceCode code = passwordLogin(start, "superadmin@smart-health.local", "superadmin-dev-secret");
+        assertThat(code).isNotNull();
+        HttpResponse<String> token = publicForm("/oauth2/token", "grant_type=authorization_code&client_id=supervision-dashboard"
+                + "&code=" + code.code() + "&redirect_uri=" + enc(dashboard) + "&code_verifier=" + code.verifier());
+        assertThat(token.statusCode()).as(token.body()).isEqualTo(200);
+        JsonNode body = objectMapper.readTree(token.body());
+        assertThat(claims(body.path("access_token").asText()).path("roles").toString()).isEqualTo("[\"SUPER_ADMIN\"]");
+        String refreshToken = body.path("refresh_token").asText();
+        assertThat(refreshToken).isNotBlank();
+
+        assertThat(publicForm("/oauth2/token", "grant_type=refresh_token&client_id=g1-portal&refresh_token="
+                + enc(refreshToken)).statusCode()).as("another client cannot use it").isEqualTo(400);
+        HttpResponse<String> refreshed = publicForm("/oauth2/token",
+                "grant_type=refresh_token&client_id=supervision-dashboard&refresh_token=" + enc(refreshToken));
+        assertThat(refreshed.statusCode()).as(refreshed.body()).isEqualTo(200);
+        assertThat(objectMapper.readTree(refreshed.body()).path("refresh_token").asText()).isNotBlank().isNotEqualTo(refreshToken);
+
+        // logout returns to the dashboard's home page and ends the session: the next login asks again.
+        // A refresh issues a new id_token and only the latest one is accepted as id_token_hint.
+        HttpClient sameBrowser = start.getKey().client();
+        String latestIdToken = objectMapper.readTree(refreshed.body()).path("id_token").asText();
+        assertThat(latestIdToken).isNotBlank().isNotEqualTo(body.path("id_token").asText());
+        HttpResponse<String> stale = sameBrowser.send(htmlGet(url("/connect/logout?id_token_hint="
+                + enc(body.path("id_token").asText()) + "&client_id=supervision-dashboard&post_logout_redirect_uri="
+                + enc("http://localhost:5175/"))), HttpResponse.BodyHandlers.ofString());
+        assertThat(stale.statusCode()).as("the id_token from before the refresh").isEqualTo(400);
+        HttpResponse<String> logout = sameBrowser.send(htmlGet(url("/connect/logout?id_token_hint="
+                + enc(latestIdToken) + "&client_id=supervision-dashboard&post_logout_redirect_uri="
+                + enc("http://localhost:5175/"))), HttpResponse.BodyHandlers.ofString());
+        assertThat(logout.statusCode()).as(logout.body()).isEqualTo(302);
+        assertThat(location(logout)).isEqualTo("http://localhost:5175/");
+        HttpResponse<String> again = sameBrowser.send(htmlGet(url("/oauth2/authorize?response_type=code"
+                + "&client_id=supervision-dashboard&scope=openid&redirect_uri=" + enc(dashboard) + "&state=s&code_challenge="
+                + challenge(randomVerifier()) + "&code_challenge_method=S256")), HttpResponse.BodyHandlers.ofString());
+        assertThat(location(again)).endsWith("/login");
+
+        // without PKCE nothing is issued
+        HttpClient browser = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+        HttpResponse<String> noPkce = browser.send(htmlGet(url("/oauth2/authorize?response_type=code"
+                + "&client_id=supervision-dashboard&scope=openid&redirect_uri=" + enc(dashboard))), HttpResponse.BodyHandlers.ofString());
+        assertThat(location(noPkce)).as(noPkce.body()).startsWith(dashboard).contains("error=");
     }
 
     @Test
@@ -340,7 +567,7 @@ class LoginAndTokenIntegrationTest {
     void doctorWhoIsAlsoAPatientGetsBothInpeAndIns() throws Exception {
         String cin = cin(6);
         String email = "dr.patient." + RUN + "@example.ma";
-        long id = createDoctor(cin, email, "CHU_P_" + RUN);
+        long id = createDoctor(cin, email, "HOP-RAB-03");
         String ins = "INS-LT-" + RUN.toUpperCase() + "-P3";
         insertIdentity(ins, cin, "VALIDEE", null);
 
@@ -403,8 +630,12 @@ class LoginAndTokenIntegrationTest {
     }
 
     private HttpResponse<String> api(String method, String path, String json) throws Exception {
+        return apiAs(backofficeToken, method, path, json);
+    }
+
+    private HttpResponse<String> apiAs(String token, String method, String path, String json) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url(path)))
-                .header("Authorization", "Bearer " + backofficeToken)
+                .header("Authorization", "Bearer " + token)
                 .header("Accept", "application/json");
         if (json != null) {
             builder.header("Content-Type", "application/json").method(method, HttpRequest.BodyPublishers.ofString(json));
@@ -480,7 +711,10 @@ class LoginAndTokenIntegrationTest {
 
     /** E-mail + password (SUPER_ADMIN only); returns the authorization code, or null if refused. */
     private PkceCode passwordLogin(String email, String password) throws Exception {
-        Map.Entry<Browser, String> start = openLoginPage(null);
+        return passwordLogin(openLoginPage(null), email, password);
+    }
+
+    private PkceCode passwordLogin(Map.Entry<Browser, String> start, String email, String password) throws Exception {
         HttpResponse<String> loggedIn = post(start.getKey(), "/login",
                 "username=" + enc(email) + "&password=" + enc(password) + "&_csrf=" + enc(start.getValue()));
         assertThat(loggedIn.statusCode()).isEqualTo(302);

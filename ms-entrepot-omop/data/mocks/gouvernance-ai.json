@@ -1,0 +1,52 @@
+{
+  "source": "gouvernance",
+  "genere_le": "2026-12-05T12:00:00Z",
+  "elements": [
+    {
+      "code": "declarations_total",
+      "libelle": "Déclarations d’IA reçues",
+      "affichage": "kpi",
+      "donnees": { "valeur": 86, "unite": "nombre" }
+    },
+    {
+      "code": "declarations_par_statut",
+      "libelle": "Déclarations par statut",
+      "affichage": "tableau",
+      "donnees": {
+        "colonnes": ["Statut", "Nombre"],
+        "lignes": [
+          ["SUBMITTED", 5],
+          ["INCOMPLETE", 7],
+          ["ABANDONED", 3],
+          ["PRE_CLASSIFIED", 6],
+          ["ASSIGNED", 4],
+          ["CLASSIFIED", 5],
+          ["IMPACT_ANALYSIS", 2],
+          ["REQUIREMENTS_REVIEW", 3],
+          ["REJECTED", 11],
+          ["REGISTERED", 40]
+        ]
+      }
+    },
+    {
+      "code": "ias_enregistrees_par_classe_risque",
+      "libelle": "IA enregistrées par classe de risque",
+      "affichage": "barres",
+      "donnees": {
+        "categories": ["LOW", "MEDIUM", "HIGH"],
+        "valeurs": [18, 14, 8]
+      }
+    },
+    {
+      "code": "part_ias_publiques_enregistrees",
+      "libelle": "Part des IA du secteur public enregistrées",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 72.7,
+        "unite": "%",
+        "numerateur": 16,
+        "denominateur": 22
+      }
+    }
+  ]
+}

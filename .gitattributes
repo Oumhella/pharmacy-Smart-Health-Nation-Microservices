@@ -1,0 +1,2 @@
+# Scripts d'initialisation PostgreSQL : toujours LF, sinon sh échoue dans le conteneur (Git sous Windows passe en CRLF).
+ms-entrepot-omop/db/**/*.sh text eol=lf

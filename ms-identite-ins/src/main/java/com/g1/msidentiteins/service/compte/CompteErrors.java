@@ -88,6 +88,12 @@ final class CompteErrors {
         return new BadRequestException("SERVICE_AFFECTATION_INVALIDE", detail);
     }
 
+    /** 400: the code is not in the platform's établissement list (G3's reference list). */
+    static BadRequestException etablissementInconnu(String etablissementId, java.util.List<String> codes) {
+        return new BadRequestException("ETABLISSEMENT_INCONNU",
+                "Établissement inconnu : " + etablissementId + ". Codes acceptés : " + String.join(", ", codes) + ".");
+    }
+
     /** 422: this role may not have établissement affectations at all. */
     static BusinessRuleException affectationNonAutorisee(Object role) {
         return new BusinessRuleException("AFFECTATION_NON_AUTORISEE",

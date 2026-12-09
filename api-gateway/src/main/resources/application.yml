@@ -101,7 +101,7 @@ spring:
               uri: ${IDENTITY_SERVICE_URI:lb://ms-identite-ins}
               order: 2
               predicates:
-                - Path=/oauth2/**,/.well-known/**,/login,/login/**,/logout
+                - Path=/oauth2/**,/.well-known/**,/login,/login/**,/logout,/connect/logout
               metadata:
                 response-timeout: ${IDENTITY_RESPONSE_TIMEOUT_MS:3000}
                 connect-timeout: ${IDENTITY_CONNECT_TIMEOUT_MS:1000}
@@ -286,6 +286,31 @@ spring:
               uri: lb://ms-macert-soc
               predicates:
                 - Path=/api/v1/macert/**
+              metadata:
+                response-timeout: ${MACERT_RESPONSE_TIMEOUT_MS:5000}   # M4 investigation queries S4 (3 s per page)
+                connect-timeout: ${MACERT_CONNECT_TIMEOUT_MS:1000}
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: ms-macert-soc
+                    fallbackUri: forward:/fallback/ms-macert-soc
+                    statusCodes:
+                      - 500
+                      - 502
+                      - 503
+                      - 504
+                - name: Retry
+                  args:
+                    retries: ${RETRY_RETRIES:2}
+                    methods: GET,HEAD                       # never POST: S3 protects them with Idempotency-Key
+                    statuses: BAD_GATEWAY,SERVICE_UNAVAILABLE,GATEWAY_TIMEOUT
+                    series: ""
+                    exceptions: java.io.IOException,org.springframework.cloud.gateway.support.TimeoutException
+                    backoff:
+                      firstBackoff: ${RETRY_FIRST_BACKOFF:100ms}
+                      maxBackoff: ${RETRY_MAX_BACKOFF:500ms}
+                      factor: ${RETRY_BACKOFF_FACTOR:2}
+                      basedOnPreviousValue: false
             - id: ms-mdp-clinique
               uri: lb://ms-mdp-clinique
               predicates:
@@ -320,7 +345,7 @@ platform:
   cors:
     # Comma-separated list of exact origins. A wildcard is rejected when credentials are allowed.
     # Local default: the platform frontend (3000) and Vite dev servers (5173, e.g. Pharmacy Sentinel).
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176}
     allow-credentials: ${CORS_ALLOW_CREDENTIALS:false}
   rate-limit:
     # Number of trusted reverse proxies in front of the gateway for client-IP resolution.
@@ -343,6 +368,7 @@ platform:
       ms-facturation-amo: ${HEALTH_FACTURATION_URI:http://localhost:8002}
       ms-ia-fraude: ${HEALTH_FRAUDE_URI:http://localhost:8003}
       ms-entrepot-omop: ${HEALTH_ENTREPOT_URI:http://localhost:8006}
+      ms-macert-soc: ${HEALTH_MACERT_URI:http://localhost:8011/actuator}   # S3 serves /actuator/health (the probe adds /health)
   # --- End downstream health aggregation ---
 
 # ---------------------------------------------------------------------------
@@ -375,6 +401,9 @@ resilience4j:
       ms-ia-fraude:
         base-config: default
       # --- End G1 Resilience4j instances ---
+      ms-macert-soc:                    # G4 S3: responses up to 5 s are normal (M4), so a slow call starts above that
+        base-config: default
+        slow-call-duration-threshold: ${MACERT_SLOW_CALL_DURATION_THRESHOLD:5s}
   timelimiter:
     configs:
       default:
@@ -390,6 +419,9 @@ resilience4j:
       ms-ia-fraude:
         base-config: default
       # --- End G1 TimeLimiter instances ---
+      ms-macert-soc:                    # (2 retries + 1) x 5 s + 300 ms backoff = 15.3 s
+        base-config: default
+        timeout-duration: ${MACERT_TIMEOUT_DURATION:16s}
 
 management:
   endpoints:

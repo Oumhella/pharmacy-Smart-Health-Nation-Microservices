@@ -1,0 +1,1 @@
+org.springframework.boot.env.EnvironmentPostProcessor=ma.smarthealth.g5.discharge.config.MySqlProfileGuard

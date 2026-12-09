@@ -19,6 +19,15 @@ public class MethodSecurityConfig {
     public static final String CAN_MANAGE_ACCOUNTS =
             "hasAuthority('SCOPE_" + ACCOUNT_MANAGEMENT_SCOPE + "') or hasRole('SUPER_ADMIN')";
 
+    /**
+     * Read-only OAuth2 scope for other services (e.g. S3 ms-macert-soc): GET on the professional
+     * account endpoints only. Never create, update or deactivate; never patient or super-admin accounts.
+     */
+    public static final String ACCOUNT_READ_SCOPE = "comptes.lecture";
+
+    /** Expression used on the GET endpoints of the professional accounts: account managers, or the read scope. */
+    public static final String CAN_READ_ACCOUNTS = CAN_MANAGE_ACCOUNTS + " or hasAuthority('SCOPE_" + ACCOUNT_READ_SCOPE + "')";
+
     /** Expression used on the patient account endpoints: account managers, plus receptionists (hospital desk). */
     public static final String CAN_MANAGE_PATIENT_ACCOUNTS = CAN_MANAGE_ACCOUNTS + " or hasRole('RECEPTIONNISTE')";
 

@@ -73,7 +73,7 @@ Les tables attendues sont celles du schéma G5 déjà installé. Le service ne p
 
 ## Authentification G1 et DPI G4
 
-Par défaut, `APP_AUTH_MODE=mock` active uniquement les comptes fictifs. En mode réel, `APP_AUTH_MODE=oidc` valide les jetons RS256 G1 à l'aide du JWKS, de `iss`, `exp`/`nbf` et de `aud=platform-api`; le login navigateur PKCE est activé quand le client et son secret sont configurés.
+Par défaut, `APP_AUTH_MODE=oidc` valide les jetons G1 à l'aide du JWKS, de `iss`, `exp`/`nbf` et de `aud=platform-api`; le login navigateur PKCE est activé quand le client et son secret sont configurés. Les comptes fictifs exigent explicitement le profil Spring `local`, sans `mysql`, `prod` ni `production` : démarrer avec `-Dspring-boot.run.profiles=local`. Le mode `mock` est refusé hors de ce profil. Voir [la sécurité G1 des sorties](../../ms-hospital-discharge/SECURITE_G1.md).
 
 Par défaut, `APP_G4_MODE=mock`. `APP_G4_MODE=fhir` utilise les routes confirmées par S4 sous `${G4_BASE_URL}` (par défaut `http://localhost:8080/fhir/v1/mdp`) : `GET /Patient?identifier={ins}`, `GET /Patient/{patientId}/$everything`, `GET /Encounter?patient={patientId}`, `GET /MedicationRequest?patient={patientId}&status=active`, `GET /DocumentReference?patient={patientId}&type={code}` et `GET /files/{storage_key}`. Il transmet le jeton utilisateur G1. Le mode FHIR exige `APP_AUTH_MODE=oidc`, `G1_ISSUER_URI`, `G1_AUDIENCE` et une liste réelle d'établissements sources dans `APP_EXCHANGE_HOSPITAL_IDS`.
 

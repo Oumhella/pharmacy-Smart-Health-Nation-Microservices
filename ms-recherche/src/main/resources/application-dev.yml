@@ -1,0 +1,17 @@
+# Développement local uniquement (SPRING_PROFILES_ACTIVE=dev).
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:false}
+
+# Clé symétrique HS256 pour les tokens de dev (SecurityConfig.jwtDecoder).
+# Doit faire au moins 32 caractères.
+DEV_JWT_SECRET: "dev-secret-32-chars-minimum-pad!!"
+
+recherche:
+  seed:
+    enabled: ${SEED_DEMO:true}
+
+logging:
+  level:
+    com.g3.msrecherche: DEBUG
+    org.springframework.security: DEBUG

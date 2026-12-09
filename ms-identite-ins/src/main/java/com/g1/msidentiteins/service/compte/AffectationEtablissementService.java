@@ -1,5 +1,6 @@
 package com.g1.msidentiteins.service.compte;
 
+import com.g1.msidentiteins.config.EtablissementProperties;
 import com.g1.msidentiteins.entity.AffectationEtablissement;
 import com.g1.msidentiteins.entity.Role;
 import com.g1.msidentiteins.entity.ServiceHospitalier;
@@ -35,7 +36,8 @@ import java.util.stream.Collectors;
  * </ul>
  * An affectation belongs to one role of the account (an account may hold several roles, each
  * with its own affectations and rule). Affectations are only deactivated, except when their role is
- * taken away from the account ({@link #deleteAll}).
+ * taken away from the account ({@link #deleteAll}). The établissement code must be in
+ * {@link EtablissementProperties} (G3's reference list by default), stored in its reference spelling.
  */
 @Service
 @Transactional
@@ -44,12 +46,14 @@ public class AffectationEtablissementService {
     private final AffectationEtablissementRepository affectations;
     private final UserRepository users;
     private final AffectationMapper mapper;
+    private final EtablissementProperties etablissements;
 
     public AffectationEtablissementService(AffectationEtablissementRepository affectations, UserRepository users,
-                                           AffectationMapper mapper) {
+                                           AffectationMapper mapper, EtablissementProperties etablissements) {
         this.affectations = affectations;
         this.users = users;
         this.mapper = mapper;
+        this.etablissements = etablissements;
     }
 
     // ------------------------------------------------------------------ for authentication
@@ -115,7 +119,7 @@ public class AffectationEtablissementService {
 
     /**
      * Validates and saves new affectations of one role of an account (in the caller's transaction):
-     * role allowed, valid service, no duplicate établissement for that role (in the request or
+     * role allowed, known établissement, valid service, no duplicate établissement for that role (in the request or
      * already stored), and at most one ACTIVE affectation for a receptionist. Missing status = ACTIVE.
      */
     List<AffectationEtablissement> addAll(User user, Role role, List<AffectationRequest> requests) {
@@ -129,7 +133,8 @@ public class AffectationEtablissementService {
         long active = affectations.countByUserIdAndRoleAndStatut(user.getId(), role, StatutAffectation.ACTIVE);
         List<AffectationEtablissement> created = new java.util.ArrayList<>();
         for (AffectationRequest request : requests) {
-            String etablissementId = request.etablissementId().trim();
+            String etablissementId = etablissements.canonical(request.etablissementId())
+                    .orElseThrow(() -> CompteErrors.etablissementInconnu(request.etablissementId().trim(), etablissements.codes()));
             if (!seen.add(etablissementId)
                     || affectations.existsByUserIdAndRoleAndEtablissementId(user.getId(), role, etablissementId)) {
                 throw CompteErrors.affectationEnDouble(etablissementId);

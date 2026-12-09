@@ -38,6 +38,7 @@ class DownstreamHealthIntegrationTest {
     private static final WireMockServer FACTURATION = startWireMock();
     private static final WireMockServer FRAUDE = startWireMock();
     private static final WireMockServer ENTREPOT = startWireMock();
+    private static final WireMockServer MACERT = startWireMock();
 
     @Autowired
     private WebTestClient client;
@@ -51,6 +52,7 @@ class DownstreamHealthIntegrationTest {
         registry.add("HEALTH_FACTURATION_URI", FACTURATION::baseUrl);
         registry.add("HEALTH_FRAUDE_URI", FRAUDE::baseUrl);
         registry.add("HEALTH_ENTREPOT_URI", ENTREPOT::baseUrl);
+        registry.add("HEALTH_MACERT_URI", MACERT::baseUrl);
     }
 
     @AfterAll
@@ -59,6 +61,7 @@ class DownstreamHealthIntegrationTest {
         FACTURATION.stop();
         FRAUDE.stop();
         ENTREPOT.stop();
+        MACERT.stop();
     }
 
     @BeforeEach
@@ -68,6 +71,7 @@ class DownstreamHealthIntegrationTest {
         FACTURATION.resetAll();
         FRAUDE.resetAll();
         ENTREPOT.resetAll();
+        MACERT.resetAll();
     }
 
     @Test
@@ -76,6 +80,7 @@ class DownstreamHealthIntegrationTest {
         stubHealth(FACTURATION, "{\"status\":\"UP\",\"service\":\"ms-facturation-amo\",\"port\":8002}");
         stubHealth(FRAUDE, "{\"status\":\"UP\",\"service\":\"ms-ia-fraude\",\"port\":8003}");
         stubHealth(ENTREPOT, "{\"status\":\"ok\",\"service\":\"ms-entrepot-omop\"}");
+        stubHealth(MACERT, "{\"status\":\"ok\",\"service\":\"ms-macert-soc\"}");
 
         client.get().uri("/actuator/health/services").exchange()
                 .expectStatus().isOk()
@@ -86,6 +91,7 @@ class DownstreamHealthIntegrationTest {
                 .jsonPath("$.components.downstreamServices.details['ms-identite-ins'].latencyMs").isNumber()
                 .jsonPath("$.components.downstreamServices.details['ms-facturation-amo'].status").isEqualTo("UP")
                 .jsonPath("$.components.downstreamServices.details['ms-ia-fraude'].status").isEqualTo("UP")
+                .jsonPath("$.components.downstreamServices.details['ms-macert-soc'].status").isEqualTo("UP")
                 .jsonPath("$.components.downstreamServices.details['ms-entrepot-omop'].status").isEqualTo("UP");
     }
 
@@ -95,6 +101,7 @@ class DownstreamHealthIntegrationTest {
         FACTURATION.stubFor(get(urlEqualTo("/health")).willReturn(aResponse().withStatus(503)));
         stubHealth(FRAUDE, "{\"status\":\"UP\",\"service\":\"ms-ia-fraude\",\"port\":8003}");
         stubHealth(ENTREPOT, "{\"status\":\"ok\",\"service\":\"ms-entrepot-omop\"}");
+        stubHealth(MACERT, "{\"status\":\"ok\",\"service\":\"ms-macert-soc\"}");
 
         String body = client.get().uri("/actuator/health/services").exchange()
                 .expectStatus().isOk()
@@ -116,6 +123,7 @@ class DownstreamHealthIntegrationTest {
                 .jsonPath("$.components.downstreamServices.details['ms-identite-ins'].status").isEqualTo("UP")
                 .jsonPath("$.components.downstreamServices.details['ms-facturation-amo'].status").isEqualTo("DOWN")
                 .jsonPath("$.components.downstreamServices.details['ms-ia-fraude'].status").isEqualTo("UP")
+                .jsonPath("$.components.downstreamServices.details['ms-macert-soc'].status").isEqualTo("UP")
                 .jsonPath("$.components.downstreamServices.details['ms-entrepot-omop'].status").isEqualTo("UP");
 
         // Root /actuator/health stays UP; details visible only when authorized.
@@ -145,6 +153,7 @@ class DownstreamHealthIntegrationTest {
         stubSlowHealth(FACTURATION, 3000);
         stubSlowHealth(FRAUDE, 3000);
         stubSlowHealth(ENTREPOT, 3000);
+        stubSlowHealth(MACERT, 3000);
 
         long start = System.nanoTime();
         client.get().uri("/actuator/health/services").exchange()
@@ -154,6 +163,7 @@ class DownstreamHealthIntegrationTest {
                 .jsonPath("$.components.downstreamServices.details['ms-identite-ins'].status").isEqualTo("DOWN")
                 .jsonPath("$.components.downstreamServices.details['ms-facturation-amo'].status").isEqualTo("DOWN")
                 .jsonPath("$.components.downstreamServices.details['ms-ia-fraude'].status").isEqualTo("DOWN")
+                .jsonPath("$.components.downstreamServices.details['ms-macert-soc'].status").isEqualTo("DOWN")
                 .jsonPath("$.components.downstreamServices.details['ms-entrepot-omop'].status").isEqualTo("DOWN");
         Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
 

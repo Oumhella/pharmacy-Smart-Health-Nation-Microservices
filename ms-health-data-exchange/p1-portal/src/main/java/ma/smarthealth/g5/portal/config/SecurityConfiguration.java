@@ -10,6 +10,8 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -49,11 +51,18 @@ public class SecurityConfiguration {
             @Value("${app.auth.mode}") String authMode,
             @Value("${app.auth.g1.issuer-uri:}") String issuerUri,
             @Value("${app.auth.g1.jwks-uri:}") String jwksUri,
-            @Value("${app.auth.g1.audience:}") String audience) {
+            @Value("${app.auth.g1.audience:}") String audience,
+            Environment environment) {
         if ("mock".equalsIgnoreCase(authMode)) {
+            if (!environment.acceptsProfiles(Profiles.of("local & !prod & !production & !mysql", "test & !prod & !production & !mysql"))) {
+                throw new IllegalStateException("Mock authentication requires the isolated local profile");
+            }
             return NimbusJwtDecoder.withSecretKey(jwtSecretKey)
                     .macAlgorithm(MacAlgorithm.HS256)
                     .build();
+        }
+        if (!"oidc".equalsIgnoreCase(authMode)) {
+            throw new IllegalStateException("Unsupported authentication mode");
         }
         if (issuerUri.isBlank() || audience.isBlank()) {
             throw new IllegalStateException("G1 issuer URI and audience are required when app.auth.mode=oidc");
@@ -63,6 +72,8 @@ public class SecurityConfiguration {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(resolvedJwksUri).build();
         List<OAuth2TokenValidator<Jwt>> validators = new ArrayList<>();
         validators.add(JwtValidators.createDefaultWithIssuer(issuerUri));
+        validators.add(jwt -> jwt.getExpiresAt() != null ? OAuth2TokenValidatorResult.success()
+                : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Expiration required", null)));
         validators.add(jwt -> jwt.getAudience().contains(audience)
                 ? OAuth2TokenValidatorResult.success()
                 : OAuth2TokenValidatorResult.failure(
@@ -90,9 +101,9 @@ public class SecurityConfiguration {
     }
 
     @Bean
-    JwtAuthenticationConverter jwtAuthenticationConverter() {
+    JwtAuthenticationConverter jwtAuthenticationConverter(@Value("${app.auth.mode}") String authMode) {
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(this::authoritiesFrom);
+        converter.setJwtGrantedAuthoritiesConverter(jwt -> authoritiesFrom(jwt, "oidc".equalsIgnoreCase(authMode)));
         return converter;
     }
 
@@ -102,14 +113,18 @@ public class SecurityConfiguration {
             JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(org.springframework.security.config.http.SessionCreationPolicy.STATELESS))
+                .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()).referrerPolicy(referrer -> referrer.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/", "/index.html", "/app.js", "/styles.css",
+                        .requestMatchers("/", "/index.html", "/app.js", "/styles.css", "/discharge/**", "/reception/**", "/medical-scribe/**", "/branding/smart-health-nation-logo.png",
                                 "/api/v1/auth/config", "/favicon.ico").permitAll()
                         .requestMatchers("/api/v1/auth/mock-login").permitAll()
-                        .requestMatchers("/api/v1/auth/oidc/token", "/oauth2/callback").permitAll()
+                        .requestMatchers("/api/v1/auth/oidc/token", "/api/v1/auth/oidc/refresh", "/api/v1/auth/oidc/logout", "/oauth2/callback").permitAll()
                         .requestMatchers("/api/v1/auth/me").authenticated()
-                        .requestMatchers("/api/v1/patients/**", "/api/v1/encounters/**",
-                                "/api/v1/exchange/**")
+                        .requestMatchers("/api/v1/scribe/**", "/api/v1/discharge/**").hasRole("MEDECIN")
+                        .requestMatchers("/api/reception/**").hasRole("RECEPTIONNISTE")
+                        .requestMatchers("/api/v1/exchange/**").hasRole("MEDECIN")
+                        .requestMatchers("/api/v1/patients/**", "/api/v1/encounters/**")
                         .hasAnyRole("MEDECIN", "RECEPTIONNISTE")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer
@@ -117,10 +132,10 @@ public class SecurityConfiguration {
                 .build();
     }
 
-    private Collection<GrantedAuthority> authoritiesFrom(Jwt jwt) {
+    private Collection<GrantedAuthority> authoritiesFrom(Jwt jwt, boolean oidcMode) {
         List<String> roles = new ArrayList<>();
         Object role = jwt.getClaim("role");
-        if (role instanceof String value) {
+        if (!oidcMode && role instanceof String value) {
             roles.add(value);
         }
         Object roleList = jwt.getClaim("roles");
@@ -128,7 +143,7 @@ public class SecurityConfiguration {
             values.stream().filter(String.class::isInstance).map(String.class::cast).forEach(roles::add);
         }
         Object realmAccess = jwt.getClaim("realm_access");
-        if (realmAccess instanceof java.util.Map<?, ?> realm
+        if (!oidcMode && realmAccess instanceof java.util.Map<?, ?> realm
                 && realm.get("roles") instanceof Collection<?> values) {
             values.stream().filter(String.class::isInstance).map(String.class::cast).forEach(roles::add);
         }

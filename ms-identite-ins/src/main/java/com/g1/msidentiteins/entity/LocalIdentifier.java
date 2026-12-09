@@ -26,7 +26,7 @@ public class LocalIdentifier {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** Code of the établissement that issued the IPP (e.g. CHU_RABAT). */
+    /** Code of the établissement that issued the IPP (e.g. CHU-RAB-01). */
     @Column(name = "establishment_code", nullable = false, length = 64)
     private String establishmentCode;
 

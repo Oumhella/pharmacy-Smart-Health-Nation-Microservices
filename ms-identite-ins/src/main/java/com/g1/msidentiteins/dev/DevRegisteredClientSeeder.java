@@ -133,6 +133,8 @@ class DevRegisteredClientSeeder implements ApplicationRunner {
                     .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                     .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
                     .redirectUris(uris -> uris.addAll(client.redirectUris()))
+                    // OIDC logout (/connect/logout): where the browser may return after the session ends
+                    .postLogoutRedirectUris(uris -> uris.addAll(client.postLogoutRedirectUris()))
                     .scope(OidcScopes.OPENID)
                     .scope(OidcScopes.PROFILE)
                     .clientSettings(ClientSettings.builder()

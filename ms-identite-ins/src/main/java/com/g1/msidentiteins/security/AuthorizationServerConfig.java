@@ -9,7 +9,16 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.server.ServletServerHttpResponse;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
+import org.springframework.security.oauth2.core.http.converter.OAuth2ErrorHttpMessageConverter;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -47,7 +56,8 @@ public class AuthorizationServerConfig {
     @Order(Ordered.HIGHEST_PRECEDENCE)
     SecurityFilterChain authorizationServerSecurityFilterChain(HttpSecurity http, JWKSource<SecurityContext> jwkSource,
                                                                OAuth2TokenCustomizer<JwtEncodingContext> accessTokenCustomizer,
-                                                               RegisteredClientRepository registeredClients) throws Exception {
+                                                               RegisteredClientRepository registeredClients,
+                                                               AuthorizationServerSettings settings) throws Exception {
         OAuth2AuthorizationServerConfigurer authorizationServer = OAuth2AuthorizationServerConfigurer.authorizationServer();
 
         http
@@ -61,14 +71,41 @@ public class AuthorizationServerConfig {
                                 .authenticationConverter(new PublicClientRefreshAuthentication.Converter())
                                 .authenticationProvider(new PublicClientRefreshAuthentication.Provider(registeredClients))))
                 .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
-                // Unauthenticated browser requests (e.g. /oauth2/authorize) go to the login page.
-                .exceptionHandling(exceptions -> exceptions.defaultAuthenticationEntryPointFor(
-                        new LoginUrlAuthenticationEntryPoint("/login"),
-                        new MediaTypeRequestMatcher(MediaType.TEXT_HTML)))
+                .exceptionHandling(exceptions -> exceptions
+                        // Token, revocation and introspection requests with no identifiable client (e.g. a
+                        // public client without code_verifier, or a refresh without client_id): OAuth2
+                        // 401 invalid_client. Registered first: "Accept: */*" (curl, fetch) also matches
+                        // TEXT_HTML below and would otherwise be redirected to the login page.
+                        .defaultAuthenticationEntryPointFor(invalidClientEntryPoint(), clientEndpoints(settings))
+                        // Unauthenticated browser requests (e.g. /oauth2/authorize) go to the login page.
+                        .defaultAuthenticationEntryPointFor(
+                                new LoginUrlAuthenticationEntryPoint("/login"),
+                                new MediaTypeRequestMatcher(MediaType.TEXT_HTML)))
                 // Bearer tokens for the OIDC UserInfo / client registration endpoints.
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()));
 
         return http.build();
+    }
+
+    /** The endpoints a client authenticates to (never a browser page). */
+    static RequestMatcher clientEndpoints(AuthorizationServerSettings settings) {
+        PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();
+        return new OrRequestMatcher(
+                paths.matcher(settings.getTokenEndpoint()),
+                paths.matcher(settings.getTokenRevocationEndpoint()),
+                paths.matcher(settings.getTokenIntrospectionEndpoint()));
+    }
+
+    /** 401 with the standard OAuth2 error body {@code {"error":"invalid_client",...}} (RFC 6749 section 5.2). */
+    static AuthenticationEntryPoint invalidClientEntryPoint() {
+        OAuth2ErrorHttpMessageConverter converter = new OAuth2ErrorHttpMessageConverter();
+        OAuth2Error error = new OAuth2Error(OAuth2ErrorCodes.INVALID_CLIENT,
+                "Client authentication failed: missing or unknown client.", null);
+        return (request, response, exception) -> {
+            ServletServerHttpResponse httpResponse = new ServletServerHttpResponse(response);
+            httpResponse.setStatusCode(HttpStatus.UNAUTHORIZED);
+            converter.write(error, null, httpResponse);
+        };
     }
 
     /**

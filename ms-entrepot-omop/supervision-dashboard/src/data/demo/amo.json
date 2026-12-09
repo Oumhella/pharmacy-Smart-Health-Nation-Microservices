@@ -1,0 +1,154 @@
+{
+  "source": "amo",
+  "genere_le": "2026-12-05T09:00:00Z",
+  "elements": [
+    {
+      "code": "fse_par_statut",
+      "libelle": "FSE par statut courant",
+      "affichage": "barres",
+      "donnees": {
+        "categories": [
+          {
+            "categorie": "RECUE",
+            "valeur": 28
+          },
+          {
+            "categorie": "VALIDEE",
+            "valeur": 174
+          },
+          {
+            "categorie": "REJETEE",
+            "valeur": 116
+          },
+          {
+            "categorie": "PAID",
+            "valeur": 4240
+          },
+          {
+            "categorie": "REJECTED",
+            "valeur": 32
+          }
+        ]
+      }
+    },
+    {
+      "code": "fse_enregistrees_par_jour",
+      "libelle": "FSE enregistrées par jour",
+      "affichage": "courbe",
+      "donnees": {
+        "periode": {
+          "debut_inclus": "2026-11-28T00:00:00Z",
+          "fin_exclue": "2026-12-05T00:00:00Z"
+        },
+        "points": [
+          {
+            "jour": "2026-11-28",
+            "consultation": 72,
+            "pharmacie": 63
+          },
+          {
+            "jour": "2026-11-29",
+            "consultation": 38,
+            "pharmacie": 41
+          },
+          {
+            "jour": "2026-11-30",
+            "consultation": 145,
+            "pharmacie": 112
+          },
+          {
+            "jour": "2026-12-01",
+            "consultation": 153,
+            "pharmacie": 118
+          },
+          {
+            "jour": "2026-12-02",
+            "consultation": 149,
+            "pharmacie": 116
+          },
+          {
+            "jour": "2026-12-03",
+            "consultation": 161,
+            "pharmacie": 123
+          },
+          {
+            "jour": "2026-12-04",
+            "consultation": 152,
+            "pharmacie": 119
+          }
+        ]
+      }
+    },
+    {
+      "code": "montant_facture",
+      "libelle": "Montant facturé enregistré",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 279382.5,
+        "unite": "MAD",
+        "periode": {
+          "debut_inclus": "2026-11-28T00:00:00Z",
+          "fin_exclue": "2026-12-05T00:00:00Z"
+        }
+      }
+    },
+    {
+      "code": "part_amo_calculee",
+      "libelle": "Part AMO calculée",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 176420.75,
+        "unite": "MAD",
+        "effectif": 1514,
+        "periode": {
+          "debut_inclus": "2026-11-28T00:00:00Z",
+          "fin_exclue": "2026-12-05T00:00:00Z"
+        }
+      }
+    },
+    {
+      "code": "traitements_paiement_par_statut",
+      "libelle": "Traitements de paiement par statut",
+      "affichage": "barres",
+      "donnees": {
+        "periode": {
+          "debut_inclus": "2026-11-28T00:00:00Z",
+          "fin_exclue": "2026-12-05T00:00:00Z"
+        },
+        "categories": [
+          {
+            "categorie": "PAID",
+            "valeur": 1386
+          },
+          {
+            "categorie": "REJECTED",
+            "valeur": 15
+          }
+        ]
+      }
+    },
+    {
+      "code": "delai_moyen_traitement_paiement",
+      "libelle": "Délai moyen jusqu’au traitement du paiement",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 12.6,
+        "unite": "heures",
+        "effectif": 1386,
+        "periode": {
+          "debut_inclus": "2026-11-28T00:00:00Z",
+          "fin_exclue": "2026-12-05T00:00:00Z"
+        }
+      }
+    },
+    {
+      "code": "evenements_fse_a_publier",
+      "libelle": "Événements FSE à publier",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 18,
+        "unite": "evenements"
+      }
+    }
+  ]
+}

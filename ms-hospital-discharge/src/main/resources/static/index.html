@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Espace Réceptionniste — Gestion des Sorties</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="app-shell">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <div class="brand-logo">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 6v12M6 12h12"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg>
+            </div>
+            <div>
+                <div class="brand-name">Accueil &amp; Sorties</div>
+                <div class="brand-role">Espace Réceptionniste</div>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Navigation réception">
+            <div class="nav-group-label">Accueil</div>
+            <button class="nav-item active" data-page="dashboard">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                <span>Tableau de bord</span>
+            </button>
+
+            <div class="nav-group-label">Patients &amp; Séjours</div>
+            <button class="nav-item" data-page="patients">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+                <span>Recherche patient</span>
+            </button>
+            <button class="nav-item" data-page="new-encounter">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+                <span>Nouvelle prise en charge</span>
+            </button>
+
+            <div class="nav-group-label">Sorties &amp; Facturation</div>
+            <button class="nav-item" data-page="discharges">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                <span>Sorties à finaliser</span>
+                <span class="nav-badge" id="nav-pending-count">0</span>
+            </button>
+            <button class="nav-item" data-page="invoices">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                <span>Facturation &amp; PDF</span>
+            </button>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="user-avatar">AC</div>
+            <div class="user-meta">
+                <div class="user-name">Agent d'accueil</div>
+                <div class="user-hospital">Réception</div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- MAIN WORKSPACE -->
+    <div class="workspace">
+        <header class="topbar">
+            <div>
+                <h1 class="page-title" id="topbar-title">Tableau de bord</h1>
+                <p class="page-subtitle" id="topbar-subtitle">Vue d’ensemble des sorties hospitalières et de la facturation</p>
+            </div>
+            <div class="topbar-actions">
+                <button class="btn-blue" onclick="navigateTo('new-encounter')">+ Nouvelle prise en charge</button>
+                <span class="pill pill-mint">Établissement actif</span>
+            </div>
+        </header>
+
+        <main class="content-area">
+            <div id="toast" class="toast hidden" role="status"></div>
+
+            <!-- PAGE 1: TABLEAU DE BORD -->
+            <section id="page-dashboard" class="page active">
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-label">Sorties à finaliser</div>
+                        <div class="kpi-value" id="kpi-waiting">-</div>
+                        <div class="kpi-hint">Départ ou synchronisation en attente</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Factures générées</div>
+                        <div class="kpi-value" id="kpi-invoiced">-</div>
+                        <div class="kpi-hint">Factures de sortie émises</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Départs confirmés</div>
+                        <div class="kpi-value" id="kpi-completed">-</div>
+                        <div class="kpi-hint">Sorties clôturées</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">En préparation médicale</div>
+                        <div class="kpi-value" id="kpi-preparing">-</div>
+                        <div class="kpi-hint">En attente de validation médecin</div>
+                    </div>
+                </div>
+
+                <div class="sand-callout">
+                    <div>
+                        <div class="callout-title">Dossiers prêts pour traitement administratif</div>
+                        <div class="callout-desc">Les dossiers validés par le médecin apparaissent ici pour générer la facture et confirmer le départ.</div>
+                    </div>
+                    <button class="btn-navy" onclick="navigateTo('discharges')">Voir les sorties →</button>
+                </div>
+
+                <div class="panel mt-20">
+                    <div class="panel-header">
+                        <h2>Derniers dossiers de sortie</h2>
+                        <button class="btn-ghost" onclick="loadDashboard()">Actualiser</button>
+                    </div>
+                    <div id="dashboard-table-wrap"></div>
+                </div>
+            </section>
+
+            <!-- PAGE 2: RECHERCHE PATIENT -->
+            <section id="page-patients" class="page">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <h2>Recherche patient par identifiant INS</h2>
+                            <p class="panel-sub">Vérification de l'identité administrative et historique des prises en charge.</p>
+                        </div>
+                    </div>
+                    <form id="patient-search-form" class="search-row">
+                        <label class="sr-only" for="ins-input">Identifiant national de santé du patient</label>
+                        <input type="text" id="ins-input" placeholder="Saisir l'INS (ex : TEST-INS-001)" value="TEST-INS-001" required>
+                        <button type="submit" class="btn-navy">Rechercher</button>
+                    </form>
+                    <div class="quick-chips">
+                        <span class="chip-label">Tests rapides :</span>
+                        <button type="button" class="chip" onclick="quickSearchIns('TEST-INS-001')">TEST-INS-001</button>
+                        <button type="button" class="chip" onclick="quickSearchIns('TEST-INS-002')">TEST-INS-002</button>
+                        <button type="button" class="chip" onclick="quickSearchIns('TEST-INS-003')">TEST-INS-003</button>
+                    </div>
+                </div>
+
+                <div id="patient-result" class="mt-20"></div>
+            </section>
+
+            <!-- PAGE 3: NOUVELLE PRISE EN CHARGE -->
+            <section id="page-new-encounter" class="page">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <h2>Lancer une nouvelle prise en charge</h2>
+                            <p class="panel-sub">Enregistrer l'arrivée d'un patient pour une consultation ou une hospitalisation.</p>
+                        </div>
+                    </div>
+                    <form id="new-encounter-form" class="form-grid">
+                        <div class="form-field">
+                            <label for="enc-ins">Identifiant patient (INS)</label>
+                            <input type="text" id="enc-ins" value="TEST-INS-001" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="enc-class">Type de prise en charge</label>
+                            <select id="enc-class" required>
+                                <option value="AMB">Consultation</option>
+                                <option value="IMP">Hospitalisation</option>
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="enc-doctor">Médecin responsable (INPE)</label>
+                            <input type="text" id="enc-doctor" value="TEST-INPE-001" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="enc-motif">Motif de la visite</label>
+                            <input type="text" id="enc-motif" placeholder="Ex : Consultation de cardiologie" required>
+                        </div>
+                        <div class="form-actions">
+                            <button type="submit" class="btn-navy">Enregistrer la prise en charge</button>
+                        </div>
+                    </form>
+                    <div id="new-encounter-result" class="mt-20"></div>
+                </div>
+            </section>
+
+            <!-- PAGE 4: SORTIES À FINALISER -->
+            <section id="page-discharges" class="page">
+                <div id="discharges-list-panel" class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <h2>Dossiers de sortie</h2>
+                            <p class="panel-sub">Filtrez par statut pour traiter les sorties validées par le médecin.</p>
+                        </div>
+                        <div class="toolbar">
+                            <label class="sr-only" for="status-filter">Filtrer les dossiers par statut</label>
+                            <select id="status-filter">
+                                <option value="WAITING_DEPARTURE">Prêts pour départ</option>
+                                <option value="">Tous les statuts</option>
+                                <option value="PREPARING">En préparation médicale</option>
+                                <option value="WAITING_MEDICAL_VALIDATION">En attente de validation médicale</option>
+                                <option value="WAITING_G4_SYNC">Attente synchronisation DPI</option>
+                                <option value="COMPLETED">Sorties finalisées</option>
+                                <option value="CANCELLED">Sorties annulées</option>
+                            </select>
+                            <button class="btn-ghost" onclick="loadDischarges()">Actualiser</button>
+                        </div>
+                    </div>
+                    <div id="discharges-table-wrap"></div>
+                </div>
+
+                <div id="discharge-detail-panel" class="hidden"></div>
+            </section>
+
+            <!-- PAGE 5: FACTURATION & PDF -->
+            <section id="page-invoices" class="page">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <h2>Dossiers en attente de facturation</h2>
+                            <p class="panel-sub">Sorties validées médicalement sans facture générée.</p>
+                        </div>
+                        <button class="btn-ghost" onclick="loadInvoicesPage()">Actualiser</button>
+                    </div>
+                    <div id="unbilled-discharges-wrap"></div>
+                </div>
+
+                <div class="panel mt-20">
+                    <div class="panel-header">
+                        <div>
+                            <h2>Factures de sortie générées</h2>
+                            <p class="panel-sub">Consultez et téléchargez le document PDF de chaque facture.</p>
+                        </div>
+                    </div>
+                    <div id="invoices-table-wrap"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

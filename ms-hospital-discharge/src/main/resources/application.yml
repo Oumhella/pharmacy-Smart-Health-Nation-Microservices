@@ -1,0 +1,52 @@
+server:
+  port: ${SERVER_PORT:8014}
+spring:
+  application:
+    name: ms-hospital-discharge
+  sql:
+    init:
+      mode: never
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${IDENTITY_JWK_SET_URI:http://localhost:8001/oauth2/jwks}
+          issuer-uri: ${IDENTITY_ISSUER:http://localhost:8001}
+          audiences: ${JWT_AUDIENCE:platform-api}
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: ${EUREKA_PREFER_IP_ADDRESS:true}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+springdoc:
+  swagger-ui:
+    path: /docs
+discharge:
+  auth:
+    mode: ${DISCHARGE_AUTH_MODE:g1}
+  g4:
+    base-url: ${G4_DPI_BASE_URL:http://localhost:8012}
+    use-local-adapter: false
+    connect-timeout-ms: 3000
+    read-timeout-ms: 5000
+  billing:
+    currency: MAD
+    default-hospital-day-rate: 850.00
+    default-consultation-rate: 300.00
+    default-procedure-rate: 450.00
+  kafka:
+    enabled: false
+    topic: discharge.dossier.updated
+    schema-version: 1

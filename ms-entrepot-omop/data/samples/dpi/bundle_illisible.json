@@ -1,0 +1,5 @@
+{
+  "format": "inconnu",
+  "note": "Objet JSON volontairement SANS resourceType:Bundle -> doit produire un HTTP 400 (bundle illisible).",
+  "patient": { "ins": "INS-0000000002" }
+}

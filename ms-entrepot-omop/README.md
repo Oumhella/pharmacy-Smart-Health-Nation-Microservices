@@ -142,13 +142,33 @@ Tous les endpoints sont servis **sous le préfixe `/api/v1/entrepot`**, car la g
 
 **Réponses de `POST /ingest/fhir`**
 
-| Code  | Cas                                                                                                                                                                                      |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `200` | Bundle traité : `{"statut": "accepte", "region": "region_fes", "nb_recues": 128, "nb_gardees": 120, "nb_ecartees": 8}`. Un patient opposé renvoie aussi `200`, avec `"statut": "exclu"`. |
-| `400` | Bundle qui n'est pas du FHIR R4 valide                                                                                                                                                   |
-| `401` | Jeton absent ou invalide                                                                                                                                                                 |
-| `403` | Jeton valide, mais client non autorisé                                                                                                                                                   |
-| `422` | Établissement inconnu : la région ne peut pas être déterminée                                                                                                                            |
+> ⚠️ **Changement de contrat HTTP ** — à communiquer 
+> consommateur de l'API : le succès renvoie désormais **`200`** (et non `201`) avec le
+> nouveau format ci-dessous ; les rejets utilisent `400` / `422` ; une erreur interne
+> renvoie `500`. Les codes `401` / `403` (sécurité JWT) sont inchangés.
+
+Corps de réponse en cas de succès (`200`) :
+
+```json
+{
+  "statut": "accepte",
+  "regions": ["region_fes"],
+  "inseres":  {"region_fes": {"person": 1, "visit_occurrence": 2}},
+  "supprimes": {"region_fes": {"person": 0}},
+  "nb_anomalies": 3
+}
+```
+
+| Code  | Cas                                                                                                                                                                                                                                             |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `200` | Bundle traité. `"statut": "accepte"` : données écrites (voir le format ci-dessus). `"statut": "sans_region"` : aucune région n'a pu être déterminée depuis le référentiel → `regions: []`, aucune écriture ; **ce n'est pas une ingestion réussie**, c'est un trou de référentiel signalé explicitement. |
+| `400` | Bundle **illisible** (pas un FHIR R4 exploitable).                                                                                                                                                                                              |
+| `401` | Jeton absent ou invalide.                                                                                                                                                                                                                       |
+| `403` | Jeton valide, mais scope d'ingestion (`INGEST_SCOPE`) absent.                                                                                                                                                                                    |
+| `422` | Bundle **inutilisable** (structure FHIR lisible mais inexploitable : entrées invalides, etc.).                                                                                                                                                  |
+| `500` | Erreur interne (écriture OMOP, journal d'ingestion, erreur de programmation). Réponse **générique**, sans aucune donnée sensible (ni INS, ni pseudonyme, ni contenu médical).                                                                    |
+
+Les réponses d'erreur (`400`, `422`, `500`) ont la forme générique `{"detail": "..."}` et n'exposent **jamais** de donnée patient ni d'identifiant interne. Un JSON syntaxiquement invalide est rejeté directement par FastAPI (`422`).
 
 Le contrat détaillé sera publié dans `doc/payloads/g3-ms-entrepot-omop.json`.
 
@@ -158,7 +178,22 @@ Le contrat détaillé sera publié dans `doc/payloads/g3-ms-entrepot-omop.json`.
 - **Rôles et scopes :** lus dans le jeton, **gérés uniquement par G1**. Aucune correspondance locale.
 - **Pseudonymisation :** irréversible sans la clé ; la clé n'est jamais dans le code ni dans git.
 - **Aucune donnée nominative** dans l'entrepôt, les journaux ou les réponses.
-- **Accès PostgreSQL :** un rôle d'écriture pour ce service ; un rôle en lecture seule, limité aux schémas régionaux et à `vocab`, pour `ms-recherche` et `ms-ia-complications`.
+- **Accès PostgreSQL :** un rôle d'écriture pour ce service ; un rôle en lecture seule (`entrepot_readonly`), limité aux schémas régionaux (`region_fes`, `region_rabat`, `region_tanger`) et à `vocab`, pour `ms-recherche` et `ms-ia-complications`.
+
+### 8.1 Rôle PostgreSQL en lecture seule (`ms-recherche`, `ms-ia-complications`)
+
+Le script idempotent `db/02_roles_readonly.sql` crée le rôle `entrepot_readonly` et applique les droits minimaux :
+- `CONNECT` sur la base, `USAGE` et `SELECT` (tables actuelles et futures) sur `region_fes`, `region_rabat`, `region_tanger` (et `vocab` s'il existe).
+- Aucun droit d'écriture (`INSERT`, `UPDATE`, `DELETE`) et révocation explicite de tout accès à `admin` (ainsi que `analytics` et `dwh` s'ils existent).
+
+Dans le Compose racine, `db/02_roles_readonly.sql` s'exécute après la création des schémas régionaux et de `dwh`/`admin`. Le mot de passe initial vient de `DATA_HUB_READONLY_PASSWORD` dans le `.env` racine (valeur d'exemple seulement dans `.env.example`). Sur une base déjà initialisée, exécuter le script manuellement :
+```bash
+docker compose exec -T data-hub-postgres psql -U hdh -d hdh \
+  -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/02_roles_readonly.sql
+# Côté ms-recherche / ms-ia-complications :
+# DATABASE_URL=postgresql://entrepot_readonly:<mot_de_passe>@data-hub-postgres:5432/hdh
+```
+Si `vocab` ou un schéma protégé comme `analytics` est créé ultérieurement, relancer le script pour appliquer les droits. Les scripts d'initialisation Compose ne sont pas rejoués sur un volume PostgreSQL déjà initialisé.
 
 ## 9. Ce dont nous avons besoin des autres groupes
 
@@ -204,3 +239,11 @@ Le contrat détaillé sera publié dans `doc/payloads/g3-ms-entrepot-omop.json`.
 | Contenu des `MedicationDispense`                                                 | G2, G4    |
 | Nom et format du message d'opposition ; liste complète pour la resynchronisation | G5        |
 | Ajout de `procedure_occurrence` (6e table)                                       | équipe G3 |
+
+## 12. Initialisation de la supervision sur une base existante
+
+Les scripts montés dans `/docker-entrypoint-initdb.d/` ne s'exécutent qu'au premier démarrage sur un volume PostgreSQL vide. Pour appliquer la structure de supervision (`dwh`, `admin`, rôle `collecte_hdh`) sur une base déjà initialisée :
+
+```bash
+docker compose exec data-hub-postgres sh /docker-entrypoint-initdb.d/01_supervision_dwh.sh
+```

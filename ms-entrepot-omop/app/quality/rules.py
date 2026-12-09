@@ -65,10 +65,10 @@ def codage_condition(conn, schema):
 
 
 RULES = [
-    {"name": "completude_person", "family": "completude", "table": "person", "fn": completude_person},
-    {"name": "completude_visit", "family": "completude", "table": "visit_occurrence", "fn": completude_visit},
-    {"name": "coherence_visit_dates", "family": "coherence", "table": "visit_occurrence", "fn": coherence_visit_dates},
-    {"name": "coherence_hba1c", "family": "coherence", "table": "measurement", "fn": coherence_hba1c},
-    {"name": "codage_sexe", "family": "codage", "table": "person", "fn": codage_sexe},
-    {"name": "codage_condition", "family": "codage", "table": "condition_occurrence", "fn": codage_condition},
+    {"name": "completude_person", "family": "completude", "table": "person", "fn": completude_person, "bloquant": True},
+    {"name": "completude_visit", "family": "completude", "table": "visit_occurrence", "fn": completude_visit, "bloquant": False},
+    {"name": "coherence_visit_dates", "family": "coherence", "table": "visit_occurrence", "fn": coherence_visit_dates, "bloquant": True},
+    {"name": "coherence_hba1c", "family": "coherence", "table": "measurement", "fn": coherence_hba1c, "bloquant": False},
+    {"name": "codage_sexe", "family": "codage", "table": "person", "fn": codage_sexe, "bloquant": True},
+    {"name": "codage_condition", "family": "codage", "table": "condition_occurrence", "fn": codage_condition, "bloquant": False},
 ]

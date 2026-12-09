@@ -72,6 +72,36 @@ identity:
       client-id: ${MDP_CLINIQUE_CLIENT_ID:ms-mdp-clinique}
       client-secret: ${MDP_CLINIQUE_CLIENT_SECRET:}
       access-token-ttl: ${MDP_CLINIQUE_CLIENT_ACCESS_TOKEN_TTL:15m}
+    ms-macert-soc:                    # G4 S3 (ms-macert-soc): reads professional accounts (CERT analysts, referents); read only
+      client-id: ${MACERT_SOC_CLIENT_ID:ms-macert-soc}
+      client-secret: ${MACERT_SOC_CLIENT_SECRET:}
+      scopes: comptes.lecture
+      access-token-ttl: ${MACERT_SOC_CLIENT_ACCESS_TOKEN_TTL:15m}
+    ms-certification-dm-ia:           # S2 (ms-certification-dm-ia) sends committee decisions to S3, which checks sub; no scope
+      client-id: ${CERTIFICATION_DM_IA_CLIENT_ID:ms-certification-dm-ia}
+      client-secret: ${CERTIFICATION_DM_IA_CLIENT_SECRET:}
+      access-token-ttl: ${CERTIFICATION_DM_IA_CLIENT_ACCESS_TOKEN_TTL:15m}
+    # Alert sources of S3 (ms-macert-soc): S3 accepts an alert only from a token whose sub is the exact service name.
+    ms-identite-ins:               # G1 ms-identite-ins: S3 alert source (failed logins, blocked accounts); no scope
+      client-id: ${IDENTITE_INS_CLIENT_ID:ms-identite-ins}
+      client-secret: ${IDENTITE_INS_CLIENT_SECRET:}
+      access-token-ttl: ${IDENTITE_INS_CLIENT_ACCESS_TOKEN_TTL:15m}
+    ms-ia-fraude:                  # G1 ms-ia-fraude: S3 alert source (compromised account, impersonation); no scope
+      client-id: ${IA_FRAUDE_CLIENT_ID:ms-ia-fraude}
+      client-secret: ${IA_FRAUDE_CLIENT_SECRET:}
+      access-token-ttl: ${IA_FRAUDE_CLIENT_ACCESS_TOKEN_TTL:15m}
+    ms-citizen-multilingual:       # G2 ms-citizen-multilingual: S3 alert source; no scope
+      client-id: ${CITIZEN_MULTILINGUAL_CLIENT_ID:ms-citizen-multilingual}
+      client-secret: ${CITIZEN_MULTILINGUAL_CLIENT_SECRET:}
+      access-token-ttl: ${CITIZEN_MULTILINGUAL_CLIENT_ACCESS_TOKEN_TTL:15m}
+    ms-pharmacy-sentinel:          # G2 ms-pharmacy-sentinel backend: S3 alert source; no scope (not the pharmacy-sentinel login client)
+      client-id: ${PHARMACY_SENTINEL_SERVICE_CLIENT_ID:ms-pharmacy-sentinel}
+      client-secret: ${PHARMACY_SENTINEL_SERVICE_CLIENT_SECRET:}
+      access-token-ttl: ${PHARMACY_SENTINEL_SERVICE_CLIENT_ACCESS_TOKEN_TTL:15m}
+    ms-health-data-exchange:       # G5 ms-health-data-exchange: S3 alert source; no scope
+      client-id: ${HEALTH_DATA_EXCHANGE_CLIENT_ID:ms-health-data-exchange}
+      client-secret: ${HEALTH_DATA_EXCHANGE_CLIENT_SECRET:}
+      access-token-ttl: ${HEALTH_DATA_EXCHANGE_CLIENT_ACCESS_TOKEN_TTL:15m}
   # Login clients of the groups' frontends (authorization_code + PKCE S256, rotated refresh tokens).
   # No client-secret = public client (code exchanged and token refreshed in the browser). Created only if it has at least one redirect URI
   # (comma-separated, exact match with the redirect_uri the frontend sends).
@@ -81,6 +111,24 @@ identity:
       redirect-uris: ${SENTINEL_REDIRECT_URIS:}
       access-token-ttl: ${SENTINEL_ACCESS_TOKEN_TTL:15m}
       refresh-token-ttl: ${SENTINEL_REFRESH_TOKEN_TTL:8h}   # rotated at each use
+    g1-portal:                        # G1 frontends (space-selector-ui, g1-portal-ui): public client, single sign-on between them
+      client-id: ${G1_PORTAL_CLIENT_ID:g1-portal}
+      redirect-uris: ${G1_PORTAL_REDIRECT_URIS:}
+      post-logout-redirect-uris: ${G1_PORTAL_POST_LOGOUT_REDIRECT_URIS:}   # after /connect/logout (the selector's home page)
+      access-token-ttl: ${G1_PORTAL_ACCESS_TOKEN_TTL:15m}
+      refresh-token-ttl: ${G1_PORTAL_REFRESH_TOKEN_TTL:8h}  # rotated at each use
+    supervision-dashboard:            # Super admin supervision screen: public client
+      client-id: ${SUPERVISION_CLIENT_ID:supervision-dashboard}
+      redirect-uris: ${SUPERVISION_REDIRECT_URIS:}
+      post-logout-redirect-uris: ${SUPERVISION_POST_LOGOUT_REDIRECT_URIS:}
+      access-token-ttl: ${SUPERVISION_ACCESS_TOKEN_TTL:15m}
+      refresh-token-ttl: ${SUPERVISION_REFRESH_TOKEN_TTL:8h}  # rotated at each use
+    macert-soc:                       # S3 ms-macert-soc frontend (G4): public client
+      client-id: ${MACERT_FRONT_CLIENT_ID:macert-soc}
+      redirect-uris: ${MACERT_FRONT_REDIRECT_URIS:}
+      post-logout-redirect-uris: ${MACERT_FRONT_POST_LOGOUT_REDIRECT_URIS:}
+      access-token-ttl: ${MACERT_FRONT_ACCESS_TOKEN_TTL:15m}
+      refresh-token-ttl: ${MACERT_FRONT_REFRESH_TOKEN_TTL:8h}  # rotated at each use
 
   # CIN + one-time-password login (every role except SUPER_ADMIN). The code is e-mailed through
   # SMTP_HOST; without it no code can be delivered (dev: logged instead, see application-dev.yml).
@@ -99,6 +147,11 @@ identity:
       password: ${SMTP_PASSWORD:}
       starttls: ${SMTP_STARTTLS:true}
 
+  # Établissement codes accepted in affectations (and so in the etablissement_actif / etablissements
+  # token claims): G3's reference list, ms-entrepot-omop/data/etablissements.csv. Comma-separated, case
+  # ignored. Keep it in step with that file; set it empty to accept any code (not recommended).
+  etablissements:
+    codes: ${ETABLISSEMENTS_CODES:CHU-FES-01,HOP-FES-02,HOP-FES-03,CHU-RAB-01,HOP-RAB-02,HOP-RAB-03,HOP-TNG-01,HOP-TNG-02,HOP-TNG-03}
   # First platform administrator (role SUPER_ADMIN), created at startup only when no active
   # super admin exists. Set both or neither; the password is never logged. See README section 11.
   super-admin:

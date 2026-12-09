@@ -48,6 +48,7 @@ public abstract class AbstractCompteAvecAffectationsController<C, U, R> extends 
         this.role = role;
     }
 
+    @PreAuthorize(MethodSecurityConfig.CAN_READ_ACCOUNTS) // method level wins over the class-level rule
     @GetMapping("/{id}/affectations")
     public List<AffectationResponse> listAffectations(@PathVariable Long id) {
         return affectations.list(role, id);
@@ -70,6 +71,7 @@ public abstract class AbstractCompteAvecAffectationsController<C, U, R> extends 
         return affectations.deactivate(role, id, affectationId);
     }
 
+    @PreAuthorize(MethodSecurityConfig.CAN_READ_ACCOUNTS) // method level wins over the class-level rule
     @GetMapping("/{id}/etablissements-autorises")
     public List<AffectationResponse> etablissementsAutorises(@PathVariable Long id) {
         return affectations.listEtablissementsAutorises(role, id);

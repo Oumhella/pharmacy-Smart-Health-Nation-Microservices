@@ -55,19 +55,19 @@ public class DevDataSeeder implements CommandLineRunner {
         Patient alami = seedPatient(
                 "INS-MA-2026-88492014", "AB123456", "ALAMI", "Youssef",
                 LocalDate.of(1988, 4, 12), "M", IdentityStatus.QUALIFIEE, "CNSS", true, false);
-        seedIpp("CHU_RABAT", "IPP-104", alami);
-        seedIpp("CHU_CASA", "IPP-872", alami);
+        seedIpp("CHU-RAB-01", "IPP-104", alami);
+        seedIpp("HOP-RAB-02", "IPP-872", alami);
         seedConsent(alami.getIns(), true, true);
 
         Patient alamiDuplicate = seedPatient(
                 "INS-MA-2026-88492099", "AB123456", "ALAMI", "Youssef",
                 LocalDate.of(1988, 4, 12), "M", IdentityStatus.PROVISOIRE, "CNSS", true, false);
-        seedIpp("CLINIQUE_AGDAL", "IPP-309", alamiDuplicate);
+        seedIpp("HOP-RAB-03", "IPP-309", alamiDuplicate);
 
         Patient benali = seedPatient(
                 "INS-MA-2026-77120345", "CD789012", "BENALI", "Salma",
                 LocalDate.of(1992, 9, 23), "F", IdentityStatus.QUALIFIEE, "CNOPS", true, true);
-        seedIpp("CHU_FES", "IPP-512", benali);
+        seedIpp("CHU-FES-01", "IPP-512", benali);
         seedConsent(benali.getIns(), true, false);
     }
 

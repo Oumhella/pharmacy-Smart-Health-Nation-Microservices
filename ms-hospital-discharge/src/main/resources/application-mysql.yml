@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    url: "${MYSQL_URL:jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:discharge_db}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}"
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${MYSQL_USER}
+    password: ${MYSQL_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+
+discharge:
+  g4:
+    use-local-adapter: false

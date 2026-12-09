@@ -1,0 +1,58 @@
+{
+  "source": "fraude",
+  "genere_le": "2026-12-05T09:00:00Z",
+  "elements": [
+    {
+      "code": "soumissions_kafka_enregistrees",
+      "libelle": "Soumissions Kafka enregistrées",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 1520,
+        "unite": "soumissions"
+      }
+    },
+    {
+      "code": "soumissions_par_statut_controle",
+      "libelle": "Soumissions par statut de contrôle",
+      "affichage": "barres",
+      "donnees": {
+        "categories": [
+          {
+            "categorie": "OK",
+            "valeur": 0
+          },
+          {
+            "categorie": "ALERTE",
+            "valeur": 48
+          },
+          {
+            "categorie": "CONTROLE_NON_EFFECTUE",
+            "valeur": 1472
+          }
+        ]
+      }
+    },
+    {
+      "code": "soumissions_par_niveau_risque",
+      "libelle": "Soumissions scorées par niveau de risque",
+      "affichage": "barres",
+      "donnees": {
+        "effectif": 936,
+        "categories": [
+          {
+            "categorie": "LOW",
+            "valeur": 806
+          },
+          {
+            "categorie": "MEDIUM",
+            "valeur": 109
+          },
+          {
+            "categorie": "HIGH",
+            "valeur": 21
+          }
+        ]
+      }
+    }
+  ]
+}

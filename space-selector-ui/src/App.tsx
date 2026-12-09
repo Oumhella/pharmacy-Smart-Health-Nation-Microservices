@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { clearToken, decodeToken, getToken } from "./auth/token";
+import { decodeToken, getToken, USE_MOCK_TOKEN } from "./auth/token";
+import {
+  accessTokenExpiresAt,
+  CALLBACK_PATH,
+  completeLogin,
+  getValidAccessToken,
+  LoginError,
+  logout,
+  refreshTokens,
+  startLogin,
+} from "./auth/oidc";
 import { ROLE_TO_SPACE } from "./auth/roleSpaces";
 import {
   getRecentActivities,
@@ -21,7 +31,7 @@ type UserProfile = {
 
 type PageState =
   | { status: "loading" }
-  | { status: "error" }
+  | { status: "error"; message?: string }
   | { status: "unauthorized"; profile: UserProfile }
   | { status: "ready"; spaces: AccessibleSpace[]; profile: UserProfile };
 
@@ -37,6 +47,50 @@ function getAccessibleSpaces(roles: string[]): AccessibleSpace[] {
 
   return [...spacesByPath.values()];
 }
+
+/** Page state for an access token: the spaces its roles open, or "unauthorized" when none. */
+function stateFromToken(token: string): PageState {
+  try {
+    const { claims, roles } = decodeToken(token);
+    const profile: UserProfile = {
+      name: typeof claims.name === "string" ? claims.name : null,
+      email: typeof claims.email === "string" ? claims.email : null,
+      salutation:
+        typeof claims.title === "string"
+          ? claims.title
+          : typeof claims.civility === "string"
+            ? claims.civility
+            : null,
+    };
+    const spaces = getAccessibleSpaces(roles);
+    return spaces.length > 0
+      ? { status: "ready", spaces, profile }
+      : { status: "unauthorized", profile };
+  } catch {
+    return { status: "error" };
+  }
+}
+
+/** Back from the login page (/auth/callback): exchange the code; otherwise reuse (or refresh) the session. */
+async function resolveSession(): Promise<PageState> {
+  if (location.pathname === CALLBACK_PATH) {
+    try {
+      await completeLogin(location.search);
+    } catch (error) {
+      return {
+        status: "error",
+        message: error instanceof LoginError ? error.message : undefined,
+      };
+    } finally {
+      history.replaceState(null, "", "/"); // never keep the code in the address bar
+    }
+  }
+  const token = (await getValidAccessToken()) ?? (USE_MOCK_TOKEN ? getToken() : null);
+  return token ? stateFromToken(token) : { status: "error" };
+}
+
+// Resolved once per page load (React StrictMode runs effects twice in dev; a code works only once).
+let initialSession: Promise<PageState> | null = null;
 
 function getInitialTheme(): Theme {
   const savedTheme = window.localStorage.getItem(THEME_KEY);
@@ -142,34 +196,40 @@ export default function App() {
   const headerControlsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    try {
-      const token = getToken();
-      if (!token) {
-        setPageState({ status: "error" });
-        return;
-      }
-
-      const { claims, roles } = decodeToken(token);
-      const profile: UserProfile = {
-        name: typeof claims.name === "string" ? claims.name : null,
-        email: typeof claims.email === "string" ? claims.email : null,
-        salutation:
-          typeof claims.title === "string"
-            ? claims.title
-            : typeof claims.civility === "string"
-              ? claims.civility
-              : null,
-      };
-      const spaces = getAccessibleSpaces(roles);
-      setPageState(
-        spaces.length > 0
-          ? { status: "ready", spaces, profile }
-          : { status: "unauthorized", profile },
-      );
-    } catch {
-      setPageState({ status: "error" });
-    }
+    let active = true;
+    initialSession ??= resolveSession();
+    void initialSession.then((state) => {
+      if (active) setPageState(state);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  // Renew the access token a minute before it expires (the refresh token is rotated each time); the
+  // new token may carry other roles, so the spaces are recomputed. No expiry = mock token.
+  useEffect(() => {
+    if (pageState.status !== "ready" && pageState.status !== "unauthorized") {
+      return;
+    }
+    const expiresAt = accessTokenExpiresAt();
+    if (!expiresAt) {
+      return;
+    }
+    const timer = window.setTimeout(async () => {
+      try {
+        await refreshTokens();
+        const token = getToken();
+        setPageState(token ? stateFromToken(token) : { status: "error" });
+      } catch {
+        setPageState({
+          status: "error",
+          message: "Votre session a expiré. Veuillez vous reconnecter.",
+        });
+      }
+    }, Math.max(expiresAt - Date.now() - 60_000, 5_000));
+    return () => window.clearTimeout(timer);
+  }, [pageState]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -276,10 +336,15 @@ export default function App() {
     setActivePopover((current) => (current === popover ? null : popover));
   }
 
+  function handleLogin() {
+    setPageState({ status: "loading" });
+    void startLogin(); // leaves the page for the identity login page
+  }
+
   function handleLogout() {
-    clearToken();
     setActivePopover(null);
-    setPageState({ status: "error" });
+    setPageState({ status: "loading" });
+    void logout(); // revokes the session, then back to this page logged out
   }
 
   return (
@@ -487,9 +552,12 @@ export default function App() {
           <div className="notice notice-error" role="alert">
             <h2>Connexion requise</h2>
             <p>
-              Votre connexion est absente ou invalide. Veuillez vous reconnecter
-              pour continuer.
+              {pageState.message ??
+                "Connectez-vous avec votre numéro de CIN pour accéder à vos espaces."}
             </p>
+            <button className="login-action" type="button" onClick={handleLogin}>
+              Se connecter
+            </button>
           </div>
         )}
 

@@ -48,11 +48,13 @@ public abstract class AbstractCompteSimpleController {
         return ResponseEntity.created(location).body(created);
     }
 
+    @PreAuthorize(MethodSecurityConfig.CAN_READ_ACCOUNTS) // method level wins over the class-level rule
     @GetMapping("/{id}")
     public CompteResponse getById(@PathVariable Long id) {
         return service.getById(role, id);
     }
 
+    @PreAuthorize(MethodSecurityConfig.CAN_READ_ACCOUNTS) // method level wins over the class-level rule
     @GetMapping
     public PageResponse<CompteResponse> getAll(@PageableDefault(size = 20) Pageable pageable) {
         return PageResponse.of(service.getAll(role, pageable));

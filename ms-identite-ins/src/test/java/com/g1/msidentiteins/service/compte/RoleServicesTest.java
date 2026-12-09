@@ -168,8 +168,8 @@ class RoleServicesTest {
 
             MedecinResponse response = service.create(new MedecinCreateRequest(ServiceTestSupport.compte("dr@example.ma"),
                     "ORD-1", "Cardiologie", List.of(
-                    new AffectationRequest("CHU_RABAT", "Cardiologie", null),
-                    new AffectationRequest("CHU_CASA", "Urgences", StatutAffectation.INACTIVE))));
+                    new AffectationRequest("CHU-RAB-01", "Cardiologie", null),
+                    new AffectationRequest("HOP-RAB-02", "Urgences", StatutAffectation.INACTIVE))));
 
             assertThat(response.compte().roles()).containsExactly(Role.MEDECIN);
             assertThat(response.affectations()).hasSize(2);

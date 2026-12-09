@@ -1,16 +1,15 @@
 """
-Tests de la conversion FHIR → OMOP et de la route /ingest/fhir.
+Tests unitaires de la conversion FHIR → OMOP.
 
 Cas couverts :
   1. Un Bundle d'exemple produit les bonnes lignes dans les 5 tables.
   2. Aucune donnée nominative dans les lignes insérées.
-  3. RegionInconnue → HTTP 422.
-  4. Code inconnu → concept_id = 0, sans erreur.
-  5. Erreur au milieu d'un Bundle → rien d'inséré (rollback).
-  6. Même INS → même pseudonyme (idempotence).
+  3. Code inconnu → concept_id = 0, sans erreur.
+  4. Même INS → même pseudonyme (idempotence).
 
-Tests 1–2–4–6 : tests unitaires purs, sans DB.
-Tests 3–5     : tests de route avec TestClient (sans DB réelle via monkey-patch).
+Ces tests sont des tests unitaires purs (sans DB). Les tests de la route HTTP
+``POST /ingest/fhir`` (mapping 400/422/500, rejets, sans_region, connexion,
+autocommit) sont dans ``tests/test_ingest_http.py`` (étape 5C).
 """
 
 from __future__ import annotations
@@ -19,10 +18,8 @@ import copy
 import json
 import os
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
 import pytest
-from fastapi.testclient import TestClient
 
 SAMPLES_DIR = Path(__file__).resolve().parent.parent / "data" / "samples"
 
@@ -52,14 +49,6 @@ def bundle_rabat() -> dict:
 def bundle_tanger() -> dict:
     with open(SAMPLES_DIR / "exemple_sain_tanger.json", encoding="utf-8") as f:
         return json.load(f)
-
-
-@pytest.fixture()
-def client(monkeypatch):
-    """TestClient FastAPI avec la DB monkey-patchée (non connectée)."""
-    monkeypatch.setenv("DATABASE_URL", "postgresql://fake:fake@localhost:5432/fake")
-    from app.main import app
-    return TestClient(app, raise_server_exceptions=True)
 
 
 # ---------------------------------------------------------------------------
@@ -200,72 +189,7 @@ class TestAbsenceDonneesNominatives:
 
 
 # ---------------------------------------------------------------------------
-# 3. RegionInconnue → HTTP 422
-# ---------------------------------------------------------------------------
-
-class TestRegionInconnue:
-
-    def test_region_inconnue_retourne_422(self, client):
-        """Un Bundle sans Organization connue doit retourner 422."""
-        bundle_invalide = {
-            "resourceType": "Bundle",
-            "type": "transaction",
-            "entry": [
-                {
-                    "fullUrl": "urn:uuid:fake-org",
-                    "resource": {
-                        "resourceType": "Organization",
-                        "id": "fake-org",
-                        "identifier": [
-                            {"system": "urn:ma:etablissement", "value": "HOP-INCONNU-99"}
-                        ],
-                    },
-                },
-                {
-                    "fullUrl": "urn:uuid:fake-patient",
-                    "resource": {
-                        "resourceType": "Patient",
-                        "id": "fake-patient",
-                        "identifier": [{"system": "urn:ma:ins", "value": "INS-MA-2026-99999999"}],
-                        "gender": "male",
-                        "birthDate": "1990-01-01",
-                        "name": [{"use": "official", "family": "Test", "given": ["Test"]}],
-                        "address": [{"city": "Test", "country": "MA"}],
-                        "telecom": [],
-                        "managingOrganization": {"reference": "urn:uuid:fake-org"},
-                    },
-                },
-            ],
-        }
-        response = client.post("/ingest/fhir", json=bundle_invalide)
-        assert response.status_code == 422
-
-    def test_sans_organization_retourne_422(self, client):
-        """Un Bundle sans aucune Organization retourne 422."""
-        bundle = {
-            "resourceType": "Bundle",
-            "type": "transaction",
-            "entry": [
-                {
-                    "resource": {
-                        "resourceType": "Patient",
-                        "id": "p1",
-                        "identifier": [{"system": "urn:ma:ins", "value": "INS-MA-2026-00000001"}],
-                        "gender": "female",
-                        "birthDate": "1985-05-05",
-                        "name": [{"use": "official", "family": "Test", "given": ["Test"]}],
-                        "address": [{"city": "Test", "country": "MA"}],
-                        "telecom": [],
-                    }
-                }
-            ],
-        }
-        response = client.post("/ingest/fhir", json=bundle)
-        assert response.status_code == 422
-
-
-# ---------------------------------------------------------------------------
-# 4. Code inconnu → concept_id = 0, sans erreur
+# 3. Code inconnu → concept_id = 0, sans erreur
 # ---------------------------------------------------------------------------
 
 class TestCodeInconnu:
@@ -322,49 +246,7 @@ class TestCodeInconnu:
 
 
 # ---------------------------------------------------------------------------
-# 5. Erreur au milieu d'un Bundle → rollback (rien d'inséré)
-# ---------------------------------------------------------------------------
-
-class TestRollback:
-
-    def test_erreur_insertion_rollback_complet(self, monkeypatch, bundle_fes):
-        """
-        Si une erreur survient pendant l'insertion, rien ne doit être commité.
-        On simule l'erreur en faisant échouer l'insertion measurement.
-        """
-        import psycopg
-
-        # Compteur pour savoir si person a été "inséré" avant l'erreur
-        inserted = {"person": False}
-
-        class FakeCursor:
-            def __init__(self):
-                self.calls = 0
-
-            def execute(self, *args, **kwargs):
-                self.calls += 1
-                # On fait planter à la 3e exécution (après person + visit)
-                if self.calls >= 3:
-                    raise psycopg.DatabaseError("Erreur simulée pour test rollback")
-                return self
-
-            def fetchone(self):
-                return (1,)  # person_id = 1 ou visit_occurrence_id = 1
-
-        # Vérifier que convertir_bundle fonctionne bien sans DB
-        from app.services.fhir_omop import convertir_bundle
-        result = convertir_bundle(bundle_fes)
-        assert result["person"]["person_source_value"].startswith("P-")
-
-        # Le test de rollback réel nécessite une DB : on vérifie simplement
-        # que convertir_bundle ne modifie pas la DB elle-même (sans DB connectée).
-        # La vérification d'atomicité est assurée par l'usage de conn.transaction()
-        # dans app/routers/ingest.py (_inserer).
-        assert True  # placeholder : vérification architecturale via code review
-
-
-# ---------------------------------------------------------------------------
-# 6. Même INS → même pseudonyme
+# 4. Même INS → même pseudonyme
 # ---------------------------------------------------------------------------
 
 class TestIdempotenceINS:

@@ -1,7 +1,6 @@
 package ma.smarthealth.g5.portal.auth;
 
 import java.time.Instant;
-import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
@@ -12,10 +11,7 @@ import jakarta.validation.constraints.Size;
 import ma.smarthealth.g5.portal.security.UserContext;
 import ma.smarthealth.g5.portal.security.UserContextResolver;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -29,11 +25,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
-import tools.jackson.databind.JsonNode;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -42,37 +34,29 @@ public class AuthController {
     private final String authMode;
     private final String g4Mode;
     private final JwtEncoder jwtEncoder;
-    private final JwtDecoder jwtDecoder;
     private final UserContextResolver contextResolver;
     private final String g1AuthorizationEndpoint;
-    private final String g1TokenEndpoint;
     private final String g1ClientId;
-    private final String g1ClientSecret;
     private final String g1RedirectUri;
-    private final RestClient restClient;
+    private final G1OAuthClient oauth;
 
     public AuthController(
+            G1OAuthClient oauth,
             JwtEncoder jwtEncoder,
-            JwtDecoder jwtDecoder,
             UserContextResolver contextResolver,
             @Value("${app.auth.mode}") String authMode,
             @Value("${app.g4.mode}") String g4Mode,
             @Value("${app.auth.g1.authorization-endpoint}") String g1AuthorizationEndpoint,
-            @Value("${app.auth.g1.token-endpoint}") String g1TokenEndpoint,
             @Value("${app.auth.g1.client-id:}") String g1ClientId,
-            @Value("${app.auth.g1.client-secret:}") String g1ClientSecret,
             @Value("${app.auth.g1.redirect-uri:}") String g1RedirectUri) {
         this.jwtEncoder = jwtEncoder;
-        this.jwtDecoder = jwtDecoder;
         this.contextResolver = contextResolver;
         this.authMode = authMode;
         this.g4Mode = g4Mode;
         this.g1AuthorizationEndpoint = g1AuthorizationEndpoint;
-        this.g1TokenEndpoint = g1TokenEndpoint;
         this.g1ClientId = g1ClientId;
-        this.g1ClientSecret = g1ClientSecret;
         this.g1RedirectUri = g1RedirectUri;
-        this.restClient = RestClient.create();
+        this.oauth = oauth;
     }
 
     @GetMapping("/config")
@@ -87,59 +71,23 @@ public class AuthController {
 
     @PostMapping("/oidc/token")
     public TokenResponse exchangeAuthorizationCode(@Valid @RequestBody OidcCodeRequest request) {
-        if (!oidcLoginEnabled()) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Le client OIDC G1 n'est pas configuré pour G5");
-        }
-        try {
-            JsonNode response = restClient.post()
-                    .uri(URI.create(g1TokenEndpoint))
-                    .headers(headers -> headers.setBasicAuth(g1ClientId, g1ClientSecret))
-                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                    .body(org.springframework.util.MultiValueMap.fromSingleValue(
-                            Map.of("grant_type", "authorization_code",
-                                    "code", request.code(),
-                                    "redirect_uri", g1RedirectUri,
-                                    "code_verifier", request.codeVerifier())))
-                    .retrieve()
-                    .body(JsonNode.class);
-            String accessToken = jsonText(response, "access_token");
-            String tokenType = jsonText(response, "token_type");
-            long expiresIn = response == null ? 0 : response.path("expires_in").asLong(0);
-            if (accessToken == null || !"bearer".equalsIgnoreCase(tokenType) || expiresIn <= 0) {
-                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
-                        "G1 returned an incomplete or unsupported OAuth token response");
-            }
-            var jwt = jwtDecoder.decode(accessToken);
-            UserContext context = contextResolver.resolve(jwt, null, false);
-            if (context.activeHospitalId() == null && context.hospitalIds().size() > 1) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Reconnectez-vous auprès de G1 en choisissant et transmettant etablissement_id");
-            }
-            return new TokenResponse(accessToken, tokenType, expiresIn);
-        } catch (RestClientResponseException exception) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
-                    "G1 a refusé l'échange du code d'autorisation");
-        } catch (ResourceAccessException exception) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Le serveur G1 est indisponible", exception);
-        } catch (JwtException exception) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
-                    "Le jeton reçu de G1 n'a pas pu être validé");
-        }
+        return oauth.exchange(request.code(), request.codeVerifier());
     }
 
-    private boolean oidcLoginEnabled() {
-        return "oidc".equalsIgnoreCase(authMode)
-                && !g1AuthorizationEndpoint.isBlank() && !g1TokenEndpoint.isBlank()
-                && !g1ClientId.isBlank()
-                && !g1ClientSecret.isBlank() && !g1RedirectUri.isBlank();
+    @PostMapping("/oidc/refresh")
+    public TokenResponse refresh(@Valid @RequestBody RefreshRequest request) {
+        return oauth.refresh(request.refreshToken());
     }
 
-    private String jsonText(JsonNode json, String field) {
-        JsonNode value = json == null ? null : json.path(field);
-        return value == null || value.isMissingNode() || value.isNull() ? null : value.asString(null);
+    @PostMapping("/oidc/logout")
+    @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@Valid @RequestBody RefreshRequest request) {
+        oauth.revoke(request.refreshToken());
     }
+
+    public record RefreshRequest(@NotBlank @Size(max = 8192) String refreshToken) {}
+
+    private boolean oidcLoginEnabled() { return oauth.enabled(); }
 
     @PostMapping("/mock-login")
     public TokenResponse mockLogin(@Valid @RequestBody MockLoginRequest request) {
@@ -171,7 +119,7 @@ public class AuthController {
             @RequestHeader(name = "X-Active-Hospital-Id", required = false) String activeHospitalId) {
         UserContext context = contextResolver.resolve(jwt, activeHospitalId, false);
         return new UserProfile(context.userId(), context.displayName(), context.role(),
-                context.roles(), context.hospitalIds(), context.activeHospitalId());
+                context.roles(), context.hospitalIds(), context.activeHospitalId(), context.professionalId());
     }
 
     private record DemoAccount(
@@ -189,7 +137,7 @@ public class AuthController {
     }
 
     public record UserProfile(String userId, String displayName, String role, List<String> roles,
-                              List<String> hospitalIds, String activeHospitalId) {
+                              List<String> hospitalIds, String activeHospitalId, String professionalId) {
     }
 
     public record OidcCodeRequest(

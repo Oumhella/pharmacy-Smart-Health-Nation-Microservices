@@ -36,7 +36,7 @@ class AffectationAndSimpleAccountRulesTest {
         when(t.affectationRepository.countByUserIdAndRoleAndStatut(1L, Role.RECEPTIONNISTE, StatutAffectation.ACTIVE)).thenReturn(1L);
 
         ServiceTestSupport.assertApiError(() -> t.affectations.add(Role.RECEPTIONNISTE, 1L,
-                        new AffectationRequest("CHU_FES", null, null)),
+                        new AffectationRequest("CHU-FES-01", null, null)),
                 HttpStatus.CONFLICT, "AFFECTATION_ACTIVE_EXISTANTE");
         verify(t.affectationRepository, never()).save(any());
     }
@@ -47,7 +47,7 @@ class AffectationAndSimpleAccountRulesTest {
         when(t.affectationRepository.countByUserIdAndRoleAndStatut(1L, Role.RECEPTIONNISTE, StatutAffectation.ACTIVE)).thenReturn(1L);
 
         var response = t.affectations.add(Role.RECEPTIONNISTE, 1L,
-                new AffectationRequest("CHU_FES", null, StatutAffectation.INACTIVE));
+                new AffectationRequest("CHU-FES-01", null, StatutAffectation.INACTIVE));
 
         assertThat(response.statut()).isEqualTo(StatutAffectation.INACTIVE);
     }
@@ -58,7 +58,7 @@ class AffectationAndSimpleAccountRulesTest {
         AffectationEtablissement inactive = new AffectationEtablissement();
         inactive.setId(5L);
         inactive.setUserId(1L);
-        inactive.setEtablissementId("CHU_FES");
+        inactive.setEtablissementId("CHU-FES-01");
         inactive.setStatut(StatutAffectation.INACTIVE);
         when(t.affectationRepository.findByIdAndUserIdAndRole(5L, 1L, Role.RECEPTIONNISTE)).thenReturn(Optional.of(inactive));
         when(t.affectationRepository.countByUserIdAndRoleAndStatut(1L, Role.RECEPTIONNISTE, StatutAffectation.ACTIVE)).thenReturn(2L);
@@ -75,10 +75,10 @@ class AffectationAndSimpleAccountRulesTest {
         when(t.users.findById(2L)).thenReturn(Optional.of(ServiceTestSupport.user(2, Role.DECLARANT_HOPITAL)));
 
         ServiceTestSupport.assertApiError(() -> t.affectations.add(Role.DECLARANT_HOPITAL, 2L,
-                        new AffectationRequest("CHU_RABAT", "Cardiologie", null)),
+                        new AffectationRequest("CHU-RAB-01", "Cardiologie", null)),
                 HttpStatus.BAD_REQUEST, "SERVICE_AFFECTATION_INVALIDE");
         ServiceTestSupport.assertApiError(() -> t.affectations.add(Role.DECLARANT_HOPITAL, 2L,
-                        new AffectationRequest("CHU_RABAT", null, null)),
+                        new AffectationRequest("CHU-RAB-01", null, null)),
                 HttpStatus.BAD_REQUEST, "SERVICE_AFFECTATION_INVALIDE");
     }
 
@@ -86,7 +86,7 @@ class AffectationAndSimpleAccountRulesTest {
     void declarantServiceIsNormalisedToTheEnumName() {
         when(t.users.findById(2L)).thenReturn(Optional.of(ServiceTestSupport.user(2, Role.DECLARANT_HOPITAL)));
 
-        var response = t.affectations.add(Role.DECLARANT_HOPITAL, 2L, new AffectationRequest("CHU_RABAT", " soc_local ", null));
+        var response = t.affectations.add(Role.DECLARANT_HOPITAL, 2L, new AffectationRequest("CHU-RAB-01", " soc_local ", null));
 
         assertThat(response.serviceAffectation()).isEqualTo("SOC_LOCAL");
     }
@@ -96,7 +96,7 @@ class AffectationAndSimpleAccountRulesTest {
         when(t.users.findById(3L)).thenReturn(Optional.of(ServiceTestSupport.user(3, Role.MEDECIN)));
 
         ServiceTestSupport.assertApiError(() -> t.affectations.add(Role.MEDECIN, 3L,
-                        new AffectationRequest("CHU_RABAT", "  ", null)),
+                        new AffectationRequest("CHU-RAB-01", "  ", null)),
                 HttpStatus.BAD_REQUEST, "SERVICE_AFFECTATION_INVALIDE");
     }
 
@@ -105,14 +105,52 @@ class AffectationAndSimpleAccountRulesTest {
         User medecin = ServiceTestSupport.user(3, Role.MEDECIN);
 
         ServiceTestSupport.assertApiError(() -> t.affectations.addAll(medecin, Role.MEDECIN, List.of(
-                        new AffectationRequest("CHU_RABAT", "Cardiologie", null),
-                        new AffectationRequest("CHU_RABAT", "Urgences", null))),
+                        new AffectationRequest("CHU-RAB-01", "Cardiologie", null),
+                        new AffectationRequest("CHU-RAB-01", "Urgences", null))),
                 HttpStatus.CONFLICT, "AFFECTATION_EN_DOUBLE");
 
-        when(t.affectationRepository.existsByUserIdAndRoleAndEtablissementId(3L, Role.MEDECIN, "CHU_CASA")).thenReturn(true);
+        when(t.affectationRepository.existsByUserIdAndRoleAndEtablissementId(3L, Role.MEDECIN, "HOP-RAB-02")).thenReturn(true);
         ServiceTestSupport.assertApiError(() -> t.affectations.addAll(medecin, Role.MEDECIN, List.of(
-                        new AffectationRequest("CHU_CASA", "Cardiologie", null))),
+                        new AffectationRequest("HOP-RAB-02", "Cardiologie", null))),
                 HttpStatus.CONFLICT, "AFFECTATION_EN_DOUBLE");
+    }
+
+    @Test
+    void etablissementMustBeInG3sList() {
+        User medecin = ServiceTestSupport.user(3, Role.MEDECIN);
+
+        ServiceTestSupport.assertApiError(() -> t.affectations.addAll(medecin, Role.MEDECIN, List.of(
+                        new AffectationRequest("CHU_RABAT", "Cardiologie", null))),
+                HttpStatus.BAD_REQUEST, "ETABLISSEMENT_INCONNU");
+        verify(t.affectationRepository, never()).save(any());
+    }
+
+    @Test
+    void etablissementIsStoredInItsReferenceSpelling() {
+        User medecin = ServiceTestSupport.user(3, Role.MEDECIN);
+
+        var created = t.affectations.addAll(medecin, Role.MEDECIN, List.of(
+                new AffectationRequest(" chu-rab-01 ", "Cardiologie", null)));
+
+        assertThat(created.get(0).getEtablissementId()).isEqualTo("CHU-RAB-01");
+    }
+
+    @Test
+    void sameEtablissementWithAnotherCaseIsADuplicate() {
+        User medecin = ServiceTestSupport.user(3, Role.MEDECIN);
+
+        ServiceTestSupport.assertApiError(() -> t.affectations.addAll(medecin, Role.MEDECIN, List.of(
+                        new AffectationRequest("CHU-RAB-01", "Cardiologie", null),
+                        new AffectationRequest("chu-rab-01", "Urgences", null))),
+                HttpStatus.CONFLICT, "AFFECTATION_EN_DOUBLE");
+    }
+
+    @Test
+    void emptyListAcceptsAnyEtablissement() {
+        var open = new com.g1.msidentiteins.config.EtablissementProperties(List.of());
+        assertThat(open.checkEnabled()).isFalse();
+        assertThat(open.canonical(" Clinique_X ")).contains("Clinique_X");
+        assertThat(ServiceTestSupport.G3_ETABLISSEMENTS.canonical("HOP-TNG-04")).isEmpty();
     }
 
     @ParameterizedTest
@@ -120,7 +158,7 @@ class AffectationAndSimpleAccountRulesTest {
             "COMITE_RECHERCHE", "PHARMACIEN", "AGENT_AMO"})
     void otherRolesCannotHaveAffectations(Role role) {
         ServiceTestSupport.assertApiError(() -> t.affectations.addAll(ServiceTestSupport.user(4, role), role,
-                        List.of(new AffectationRequest("CHU_RABAT", "x", null))),
+                        List.of(new AffectationRequest("CHU-RAB-01", "x", null))),
                 HttpStatus.UNPROCESSABLE_ENTITY, "AFFECTATION_NON_AUTORISEE");
     }
 
@@ -139,13 +177,13 @@ class AffectationAndSimpleAccountRulesTest {
         User medecin = ServiceTestSupport.user(3, Role.MEDECIN);
         AffectationEtablissement active = new AffectationEtablissement();
         active.setId(1L);
-        active.setEtablissementId("CHU_RABAT");
+        active.setEtablissementId("CHU-RAB-01");
         active.setStatut(StatutAffectation.ACTIVE);
         when(t.users.findById(3L)).thenReturn(Optional.of(medecin));
         when(t.affectationRepository.findAllByUserIdAndStatut(3L, StatutAffectation.ACTIVE)).thenReturn(List.of(active));
 
         assertThat(t.affectations.listEtablissementsAutorises(3L))
-                .extracting(a -> a.etablissementId()).containsExactly("CHU_RABAT");
+                .extracting(a -> a.etablissementId()).containsExactly("CHU-RAB-01");
 
         medecin.setStatutCompte(StatutCompte.INACTIF);
         assertThat(t.affectations.listEtablissementsAutorises(3L)).isEmpty();

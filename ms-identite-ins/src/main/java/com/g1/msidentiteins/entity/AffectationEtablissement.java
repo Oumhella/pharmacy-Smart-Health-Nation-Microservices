@@ -33,7 +33,7 @@ public class AffectationEtablissement {
     @Column(nullable = false, length = 32)
     private Role role;
 
-    /** Identifier of the établissement (owned by another service, e.g. CHU_RABAT); unique per account and role. */
+    /** Identifier of the établissement (owned by another service, e.g. CHU-RAB-01); unique per account and role. */
     @Column(name = "etablissement_id", nullable = false, length = 64)
     private String etablissementId;
 

@@ -80,9 +80,9 @@ class ComptesIntegrationTest {
                 {"compte": {"nom": "Benali", "prenom": "Karim", "cin": "NEXT", "email": "%s"},
                  "numero_ordre": "%s", "specialite": "Cardiologie",
                  "affectations": [
-                   {"etablissement_id": "CHU_RABAT_%s", "service_affectation": "Cardiologie"},
-                   {"etablissement_id": "CHU_CASA_%s", "service_affectation": "Urgences", "statut": "INACTIVE"}]}
-                """.formatted(email.toUpperCase(), ordre, RUN, RUN));
+                   {"etablissement_id": "CHU-RAB-01", "service_affectation": "Cardiologie"},
+                   {"etablissement_id": "HOP-RAB-02", "service_affectation": "Urgences", "statut": "INACTIVE"}]}
+                """.formatted(email.toUpperCase(), ordre));
         assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
         JsonNode medecin = json(created);
         long id = medecin.path("compte").path("id").asLong();
@@ -100,7 +100,7 @@ class ComptesIntegrationTest {
         // authorised établissements = ACTIVE affectations only
         JsonNode autorises = json(send("GET", BASE + "/medecins/" + id + "/etablissements-autorises", manager(), null));
         assertThat(autorises).hasSize(1);
-        assertThat(autorises.get(0).path("etablissement_id").asText()).isEqualTo("CHU_RABAT_" + RUN);
+        assertThat(autorises.get(0).path("etablissement_id").asText()).isEqualTo("CHU-RAB-01");
 
         // partial update: only the given fields change
         JsonNode updated = json(send("PATCH", BASE + "/medecins/" + id, manager(), """
@@ -139,19 +139,19 @@ class ComptesIntegrationTest {
     void receptionistHasAtMostOneActiveAffectation() throws Exception {
         JsonNode created = json(send("POST", BASE + "/receptionnistes", manager(), """
                 {"compte": {"nom": "Tazi", "prenom": "Sara", "email": "rec.%s@example.ma", "cin": "NEXT"},
-                 "etablissement_id": "CHU_FES_%s"}
-                """.formatted(RUN, RUN)));
+                 "etablissement_id": "CHU-FES-01"}
+                """.formatted(RUN)));
         long id = created.path("compte").path("id").asLong();
         long firstAffectation = created.path("affectations").get(0).path("id").asLong();
         assertThat(created.path("affectations").get(0).path("statut").asText()).isEqualTo("ACTIVE");
 
         HttpResponse<String> secondActive = send("POST", BASE + "/receptionnistes/" + id + "/affectations", manager(),
-                "{\"etablissement_id\": \"CHU_MEKNES_" + RUN + "\"}");
+                "{\"etablissement_id\": \"HOP-FES-02\"}");
         assertThat(secondActive.statusCode()).isEqualTo(409);
         assertThat(body(secondActive).path("code").asText()).isEqualTo("AFFECTATION_ACTIVE_EXISTANTE");
 
         HttpResponse<String> inactive = send("POST", BASE + "/receptionnistes/" + id + "/affectations", manager(),
-                "{\"etablissement_id\": \"CHU_MEKNES_" + RUN + "\", \"statut\": \"INACTIVE\"}");
+                "{\"etablissement_id\": \"HOP-FES-02\", \"statut\": \"INACTIVE\"}");
         assertThat(inactive.statusCode()).isEqualTo(201);
         long second = json(inactive).path("id").asLong();
 
@@ -169,10 +169,10 @@ class ComptesIntegrationTest {
         String createDeclarant = """
                 {"compte": {"nom": "Idrissi", "prenom": "Omar", "cin": "NEXT", "email": "%s"},
                  "matricule_professionnel": "%s",
-                 "affectations": [{"etablissement_id": "CHU_RABAT_%s", "service_affectation": "%s"}]}
+                 "affectations": [{"etablissement_id": "CHU-RAB-01", "service_affectation": "%s"}]}
                 """;
         HttpResponse<String> invalid = send("POST", BASE + "/declarants-hopital", manager(),
-                createDeclarant.formatted("decl.bad." + RUN + "@example.ma", "MP-BAD-" + RUN, RUN, "Cardiologie"));
+                createDeclarant.formatted("decl.bad." + RUN + "@example.ma", "MP-BAD-" + RUN, "Cardiologie"));
         assertThat(invalid.statusCode()).isEqualTo(400);
         assertThat(body(invalid).path("code").asText()).isEqualTo("SERVICE_AFFECTATION_INVALIDE");
         // nothing was created: the whole creation is one transaction
@@ -180,8 +180,19 @@ class ComptesIntegrationTest {
                 "decl.bad." + RUN + "@example.ma")).isZero();
 
         JsonNode ok = json(send("POST", BASE + "/declarants-hopital", manager(),
-                createDeclarant.formatted("decl." + RUN + "@example.ma", "MP-" + RUN, RUN, "rssi")));
+                createDeclarant.formatted("decl." + RUN + "@example.ma", "MP-" + RUN, "rssi")));
         assertThat(ok.path("affectations").get(0).path("service_affectation").asText()).isEqualTo("RSSI");
+
+        // établissement codes come from G3's list: an unknown one is refused, nothing is created
+        HttpResponse<String> unknown = send("POST", BASE + "/declarants-hopital", manager(), """
+                {"compte": {"nom": "Idrissi", "prenom": "Omar", "cin": "NEXT", "email": "decl.unknown.%s@example.ma"},
+                 "matricule_professionnel": "MP-UNK-%s",
+                 "affectations": [{"etablissement_id": "CHU_RABAT", "service_affectation": "RSSI"}]}
+                """.formatted(RUN, RUN));
+        assertThat(unknown.statusCode()).as(unknown.body()).isEqualTo(400);
+        assertThat(body(unknown).path("code").asText()).isEqualTo("ETABLISSEMENT_INCONNU");
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM users WHERE email = ?", Integer.class,
+                "decl.unknown." + RUN + "@example.ma")).isZero();
 
         // an analyst account has no affectation endpoints, and the shared rule rejects any
         JsonNode analyste = json(send("POST", BASE + "/analystes-cert", manager(), """
@@ -314,8 +325,8 @@ class ComptesIntegrationTest {
         JsonNode medecin = json(send("POST", BASE + "/medecins", manager(), """
                 {"compte": {"nom": "X", "prenom": "Y", "cin": "%s", "email": "%s"},
                  "numero_ordre": "ORD-M-%s", "specialite": "Cardiologie",
-                 "affectations": [{"etablissement_id": "CHU_M_%s", "service_affectation": "Cardiologie"}]}
-                """.formatted(cin, email, RUN, RUN)));
+                 "affectations": [{"etablissement_id": "HOP-FES-03", "service_affectation": "Cardiologie"}]}
+                """.formatted(cin, email, RUN)));
         assertThat(medecin.path("compte").path("id").asLong()).isEqualTo(id);
         assertThat(medecin.path("compte").path("roles").toString()).isEqualTo("[\"MEDECIN\",\"PHARMACIEN\"]");
         assertThat(medecin.path("compte").path("nom").asText()).as("existing fields kept").isEqualTo("Haddad");

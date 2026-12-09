@@ -19,10 +19,18 @@ spring:
       max-request-size: 21MB
       file-size-threshold: 21MB
 scribe:
+  auth:
+    mode: ${SCRIBE_AUTH_MODE:g1}
+    issuer: ${G1_ISSUER_URI:http://localhost:8001}
+    jwks-uri: ${G1_JWKS_URI:http://localhost:8080/oauth2/jwks}
+    audience: ${G1_AUDIENCE:platform-api}
+  exchange:
+    enabled: ${SCRIBE_EXCHANGE_ENABLED:false}
+    base-url: ${HEALTH_DATA_EXCHANGE_URL:http://localhost:8013}
   draft-ttl-hours: 24
   mock-g4-failure: false
   pdf:
-    logo-path: ${SCRIBE_PDF_LOGO_PATH:classpath:/branding/logo-maroc-smart-health-nation.png}
+    logo-path: ${SCRIBE_PDF_LOGO_PATH:classpath:/branding/smart-health-nation-logo.png}
     establishment: ${SCRIBE_PDF_ESTABLISHMENT:}
     medical-service: ${SCRIBE_PDF_MEDICAL_SERVICE:}
   ai:

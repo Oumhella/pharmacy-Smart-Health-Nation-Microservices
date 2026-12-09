@@ -163,6 +163,50 @@ class AuthorizationServerIntegrationTest {
                 location -> assertThat(location).endsWith("/login"));
     }
 
+    /**
+     * No identifiable client on the client endpoints (public client without code_verifier, refresh
+     * without client_id, revoke without client): OAuth2 401 invalid_client, never the login page, even
+     * with "Accept: *&#47;*" (curl, browser fetch) which also matches text/html.
+     */
+    @Test
+    void unauthenticatedClientRequestsGetInvalidClientNotLoginRedirect() throws Exception {
+        String publicCodeExchange = "grant_type=authorization_code&client_id=" + CLIENT_ID + "&code=bogus"
+                + "&redirect_uri=" + URLEncoder.encode("http://localhost:3000/callback", StandardCharsets.UTF_8);
+        List<String[]> cases = List.of(
+                new String[] {"/oauth2/token", publicCodeExchange},
+                new String[] {"/oauth2/token", "grant_type=refresh_token&refresh_token=bogus"},
+                new String[] {"/oauth2/revoke", "token=bogus"},
+                new String[] {"/oauth2/introspect", "token=bogus"});
+        for (String accept : List.of("*/*", "text/html", "application/json")) {
+            for (String[] c : cases) {
+                HttpRequest request = HttpRequest.newBuilder(URI.create(url(c[0])))
+                        .header("Content-Type", "application/x-www-form-urlencoded")
+                        .header("Accept", accept)
+                        .POST(HttpRequest.BodyPublishers.ofString(c[1]))
+                        .build();
+                HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+                String what = "POST " + c[0] + " [" + c[1] + "] Accept: " + accept;
+                assertThat(response.statusCode()).as(what).isEqualTo(401);
+                assertThat(response.headers().firstValue("Location")).as(what).isEmpty();
+                assertThat(mapper.readTree(response.body()).path("error").asText()).as(what).isEqualTo("invalid_client");
+            }
+        }
+    }
+
+    @Test
+    void unauthenticatedAuthorizationRequestWithAnyAcceptStillRedirectsToLogin() throws Exception {
+        String query = "response_type=code&client_id=" + CLIENT_ID + "&scope=openid"
+                + "&redirect_uri=" + URLEncoder.encode("http://localhost:3000/callback", StandardCharsets.UTF_8)
+                + "&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256";
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url("/oauth2/authorize?" + query)))
+                .header("Accept", "*/*").GET().build();
+
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(302);
+        assertThat(response.headers().firstValue("Location")).hasValueSatisfying(
+                location -> assertThat(location).endsWith("/login"));
+    }
+
     @Test
     void healthIsPublic() throws Exception {
         assertThat(get("/actuator/health", null).statusCode()).isEqualTo(200);

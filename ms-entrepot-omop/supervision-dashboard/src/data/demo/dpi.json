@@ -1,0 +1,9 @@
+{
+  "source": "dpi",
+  "genere_le": "2026-12-04T10:00:00Z",
+  "elements": [
+    { "code": "consultations_total", "libelle": "Consultations enregistrées", "donnees": { "valeur": 1287 } },
+    { "code": "documents_crees_total", "libelle": "Documents créés", "donnees": { "valeur": 356 } },
+    { "code": "ecritures_refusees", "libelle": "Écritures refusées", "donnees": { "valeur": 9 } }
+  ]
+}

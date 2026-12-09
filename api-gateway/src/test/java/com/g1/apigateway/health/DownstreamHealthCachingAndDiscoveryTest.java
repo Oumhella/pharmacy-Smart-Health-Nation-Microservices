@@ -36,6 +36,7 @@ class DownstreamHealthCachingAndDiscoveryTest {
     private static final WireMockServer FACTURATION = startWireMock();
     private static final WireMockServer FRAUDE = startWireMock();
     private static final WireMockServer ENTREPOT = startWireMock();
+    private static final WireMockServer MACERT = startWireMock();
 
     @Autowired
     private WebTestClient client;
@@ -49,6 +50,7 @@ class DownstreamHealthCachingAndDiscoveryTest {
         registry.add("HEALTH_FACTURATION_URI", () -> "lb://ms-facturation-amo");
         registry.add("HEALTH_FRAUDE_URI", FRAUDE::baseUrl);
         registry.add("HEALTH_ENTREPOT_URI", ENTREPOT::baseUrl);
+        registry.add("HEALTH_MACERT_URI", MACERT::baseUrl);
         registry.add("spring.cloud.discovery.client.simple.instances.ms-identite-ins[0].uri", IDENTITY::baseUrl);
         registry.add("spring.cloud.discovery.client.simple.instances.ms-facturation-amo[0].uri", FACTURATION::baseUrl);
     }
@@ -59,6 +61,7 @@ class DownstreamHealthCachingAndDiscoveryTest {
         FACTURATION.stop();
         FRAUDE.stop();
         ENTREPOT.stop();
+        MACERT.stop();
     }
 
     @BeforeEach
@@ -68,6 +71,7 @@ class DownstreamHealthCachingAndDiscoveryTest {
         FACTURATION.resetAll();
         FRAUDE.resetAll();
         ENTREPOT.resetAll();
+        MACERT.resetAll();
     }
 
     @Test
@@ -76,6 +80,7 @@ class DownstreamHealthCachingAndDiscoveryTest {
         stubUp(FACTURATION, "{\"status\":\"UP\"}");
         stubUp(FRAUDE, "{\"status\":\"UP\"}");
         stubUp(ENTREPOT, "{\"status\":\"ok\"}");
+        stubUp(MACERT, "{\"status\":\"ok\"}");
 
         for (int i = 0; i < 3; i++) {
             client.get().uri("/actuator/health/services").exchange()
@@ -85,6 +90,7 @@ class DownstreamHealthCachingAndDiscoveryTest {
                     .jsonPath("$.components.downstreamServices.details['ms-identite-ins'].status").isEqualTo("UP")
                     .jsonPath("$.components.downstreamServices.details['ms-facturation-amo'].status").isEqualTo("UP")
                     .jsonPath("$.components.downstreamServices.details['ms-ia-fraude'].status").isEqualTo("UP")
+                    .jsonPath("$.components.downstreamServices.details['ms-macert-soc'].status").isEqualTo("UP")
                     .jsonPath("$.components.downstreamServices.details['ms-entrepot-omop'].status").isEqualTo("UP");
         }
 
@@ -93,6 +99,7 @@ class DownstreamHealthCachingAndDiscoveryTest {
         FACTURATION.verify(1, getRequestedFor(urlEqualTo("/health")));
         FRAUDE.verify(1, getRequestedFor(urlEqualTo("/health")));
         ENTREPOT.verify(1, getRequestedFor(urlEqualTo("/health")));
+        MACERT.verify(1, getRequestedFor(urlEqualTo("/health")));
     }
 
     private static void stubUp(WireMockServer server, String json) {

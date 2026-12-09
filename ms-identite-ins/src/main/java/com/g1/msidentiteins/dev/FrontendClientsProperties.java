@@ -41,15 +41,22 @@ public record FrontendClientsProperties(Map<String, FrontendClient> frontendClie
      * @param redirectUris   exact return URLs (character for character the {@code redirect_uri} sent)
      * @param accessTokenTtl  access-token lifetime (default 15 min)
      * @param refreshTokenTtl refresh-token lifetime (default 8 h)
+     * @param postLogoutRedirectUris exact URLs the browser may be sent back to after the OIDC logout
+     *                               ({@code /connect/logout?post_logout_redirect_uri=...}); empty = none
      */
     public record FrontendClient(String clientId, String clientSecret, List<String> redirectUris, Duration accessTokenTtl,
-                                 Duration refreshTokenTtl) {
+                                 Duration refreshTokenTtl, List<String> postLogoutRedirectUris) {
 
         public FrontendClient {
-            redirectUris = redirectUris == null ? List.of()
-                    : redirectUris.stream().filter(uri -> uri != null && !uri.isBlank()).map(String::trim).toList();
+            redirectUris = clean(redirectUris);
+            postLogoutRedirectUris = clean(postLogoutRedirectUris);
             accessTokenTtl = accessTokenTtl == null ? ServiceClientsProperties.DEFAULT_TTL : accessTokenTtl;
             refreshTokenTtl = refreshTokenTtl == null ? DEFAULT_REFRESH_TTL : refreshTokenTtl;
+        }
+
+        private static List<String> clean(List<String> uris) {
+            return uris == null ? List.of()
+                    : uris.stream().filter(uri -> uri != null && !uri.isBlank()).map(String::trim).toList();
         }
 
         boolean configured() {

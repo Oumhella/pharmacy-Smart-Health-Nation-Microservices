@@ -57,8 +57,10 @@ class GatewayRoutingSecurityIntegrationTest {
     @Autowired
     private WebTestClient webTestClient;
 
-    record Recorded(String method, String path, String authorization, String citizenToken,
-                    String forwardedHost, String body) {
+    @org.springframework.boot.test.web.server.LocalServerPort
+    private int port;
+
+    record Recorded(String method, String path, String authorization, String forwardedHost, String body) {
     }
 
     @DynamicPropertySource
@@ -169,6 +171,29 @@ class GatewayRoutingSecurityIntegrationTest {
         assertThat(LAST_REQUEST.get().path()).isEqualTo("/login/otp");
         webTestClient.post().uri("/login/otp/send").bodyValue("cin=AB123456").exchange().expectStatus().isOk();
         assertThat(LAST_REQUEST.get().method()).isEqualTo("POST");
+        assertThat(LAST_REQUEST.get().path()).isEqualTo("/login/otp/send");
+
+        // OIDC logout of the frontends: public, forwarded to the identity service
+        webTestClient.get().uri("/connect/logout?id_token_hint=x").exchange().expectStatus().isOk();
+        assertThat(LAST_REQUEST.get().path()).isEqualTo("/connect/logout");
+    }
+
+    /**
+     * A browser posts the login forms with an Origin header. Under "Referrer-Policy: no-referrer" (Spring's WebFlux
+     * default) that Origin is "null" and the CORS check refuses the POST with 403; under "same-origin" it is the
+     * gateway's own origin, which passes.
+     */
+    @Test
+    void loginFormPostFromTheBrowserIsForwardedWithItsOwnOrigin() {
+        webTestClient.get().uri("/login").exchange().expectStatus().isOk()
+                .expectHeader().valueEquals("Referrer-Policy", "same-origin");
+
+        webTestClient.post().uri("/login/otp/send")
+                .header(HttpHeaders.ORIGIN, "http://localhost:" + port)
+                .header(HttpHeaders.CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .bodyValue("cin=AB123456")
+                .exchange()
+                .expectStatus().isOk();
         assertThat(LAST_REQUEST.get().path()).isEqualTo("/login/otp/send");
     }
 

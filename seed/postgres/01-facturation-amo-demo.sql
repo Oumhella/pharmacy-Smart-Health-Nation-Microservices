@@ -92,7 +92,7 @@ INSERT INTO fse_consultation (
     (
         'FSE-DEMO-CONS-VAL-001', 'CONS-DEMO-VAL-001', 'CONS-DEMO-VAL-001', repeat('6', 64), 'DPI_CONSULTATION',
         'INS-MA-2026-88492014', 'ENC-DEMO-001', DATE '2026-11-24', 'CS-150', 150.00,
-        'CHU_RABAT', 'CNSS', 'INPE000000003',
+        'CHU-RAB-01', 'CNSS', 'INPE000000003',
         'VALIDEE', 'LIQUIDEE', NULL, 'LIQ-CONS-DEMO-001',
         150.00, 0.7000, 105.00, 45.00,
         'REAL', 'seed-corr-cons-val-001'
@@ -100,7 +100,7 @@ INSERT INTO fse_consultation (
     (
         'FSE-DEMO-CONS-PAID-002', 'CONS-DEMO-PAID-002', 'CONS-DEMO-PAID-002', repeat('7', 64), 'DPI_CONSULTATION',
         'INS-MA-2026-77120345', 'ENC-DEMO-002', DATE '2026-11-25', 'BIO-120', 120.00,
-        'CHU_FES', 'CNOPS', 'INPE000000003',
+        'CHU-FES-01', 'CNOPS', 'INPE000000003',
         'PAID', 'LIQUIDEE', NULL, 'LIQ-CONS-DEMO-002',
         120.00, 1.0000, 120.00, 0.00,
         'REAL', 'seed-corr-cons-paid-002'
@@ -108,7 +108,7 @@ INSERT INTO fse_consultation (
     (
         'FSE-DEMO-CONS-REJ-003', 'CONS-DEMO-REJ-003', 'CONS-DEMO-REJ-003', repeat('8', 64), 'DPI_CONSULTATION',
         'INS-MA-2026-55901122', 'ENC-DEMO-003', DATE '2026-11-26', 'CG-100', 100.00,
-        'CHU_CASA', 'CNOPS', 'INPE000000003',
+        'HOP-RAB-02', 'CNOPS', 'INPE000000003',
         'REJETEE', 'REJETEE', 'DROITS_FERMES', NULL,
         NULL, NULL, NULL, NULL,
         'REAL', 'seed-corr-cons-rej-003'

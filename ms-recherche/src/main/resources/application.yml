@@ -1,0 +1,84 @@
+# =====================================================================
+# ms-recherche (G3 Health Data Hub) — base PostgreSQL dédiée, schéma "recherche".
+# Tout est surchargeable par variables d'environnement ou par ms-recherche/.env.
+# =====================================================================
+
+server:
+  port: ${SERVER_PORT:8007}
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:native}
+
+spring:
+  application:
+    name: ms-recherche                 # nom Eureka MS-RECHERCHE (route gateway lb://ms-recherche)
+
+  # En local (lancé depuis ms-recherche/), lit le .env à la racine du dépôt. Absent : ignoré.
+  config:
+    import: optional:file:../.env[.properties]
+
+  datasource:
+    # Base dédiée recherche_db (conteneur recherche-postgres), variables RECHERCHE_* du .env racine.
+    # Dans Docker, le compose racine fournit RECHERCHE_DB_URL (hôte recherche-postgres).
+    url: ${RECHERCHE_DB_URL:jdbc:postgresql://localhost:${RECHERCHE_POSTGRES_HOST_PORT:5433}/${RECHERCHE_POSTGRES_DB:recherche_db}}
+    username: ${RECHERCHE_POSTGRES_USER:recherche}
+    password: ${RECHERCHE_POSTGRES_PASSWORD:recherche-dev}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate               # le schéma appartient à Flyway
+    properties:
+      hibernate:
+        default_schema: recherche
+
+  flyway:
+    enabled: true
+    schemas: recherche                 # créé par Flyway au premier démarrage
+    locations: classpath:db/migration
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Jetons émis par ms-identite-ins (groupe INS) ; revalidés localement.
+          jwk-set-uri: ${IDENTITY_JWK_SET_URI:http://localhost:8001/oauth2/jwks}
+          issuer-uri: ${IDENTITY_ISSUER:http://localhost:8001}
+          audiences: ${JWT_AUDIENCE:platform-api}
+
+recherche:
+  confidentialite:
+    seuil-effectif: ${RECHERCHE_SEUIL_EFFECTIF:10}
+  entrepot:
+    # Entrepôt OMOP (data-hub-postgres), lu en direct avec le rôle en lecture seule ms_recherche_ro :
+    # uniquement les vues du schéma recherche_vues. Dans Docker, le compose racine fournit ENTREPOT_DB_*.
+    datasource:
+      jdbc-url: ${ENTREPOT_DB_URL:jdbc:postgresql://localhost:${DATA_HUB_POSTGRES_HOST_PORT:5432}/${DATA_HUB_POSTGRES_DB:hdh}}
+      username: ${ENTREPOT_DB_USER:ms_recherche_ro}
+      password: ${ENTREPOT_DB_PASSWORD:${DATA_HUB_RECHERCHE_RO_PASSWORD:}}
+      maximum-pool-size: 5
+      connection-timeout: 5000
+    limite-lignes: ${ENTREPOT_LIMITE_LIGNES:10000}   # lignes max par extraction
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5174}
+
+springdoc:
+  swagger-ui:
+    path: /docs
+  api-docs:
+    path: /v3/api-docs
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true

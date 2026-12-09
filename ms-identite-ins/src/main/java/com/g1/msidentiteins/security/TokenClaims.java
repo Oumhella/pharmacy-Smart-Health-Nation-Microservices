@@ -23,7 +23,7 @@ public final class TokenClaims {
 
     /**
      * Optional parameter of the {@code /oauth2/authorize} request selecting {@link #ETABLISSEMENT_ACTIF}
-     * (e.g. {@code &etablissement_id=CHU_RABAT}). Must be one of the user's authorised établissements.
+     * (e.g. {@code &etablissement_id=CHU-RAB-01}). Must be one of the user's authorised établissements.
      */
     public static final String ETABLISSEMENT_PARAMETER = "etablissement_id";
 

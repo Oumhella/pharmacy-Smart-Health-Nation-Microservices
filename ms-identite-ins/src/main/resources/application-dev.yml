@@ -41,8 +41,30 @@ identity:
       client-secret: ${DPI_INGEST_CLIENT_SECRET:dpi-ingest-secret}    # local-dev default only
     ms-mdp-clinique:
       client-secret: ${MDP_CLINIQUE_CLIENT_SECRET:mdp-clinique-secret} # local-dev default only
+    ms-macert-soc:
+      client-secret: ${MACERT_SOC_CLIENT_SECRET:macert-soc-secret}    # local-dev default only
+    ms-certification-dm-ia:
+      client-secret: ${CERTIFICATION_DM_IA_CLIENT_SECRET:certification-dm-ia-secret}   # local-dev default only
+    ms-identite-ins:
+      client-secret: ${IDENTITE_INS_CLIENT_SECRET:identite-ins-secret}   # local-dev default only
+    ms-ia-fraude:
+      client-secret: ${IA_FRAUDE_CLIENT_SECRET:ia-fraude-secret}   # local-dev default only
+    ms-citizen-multilingual:
+      client-secret: ${CITIZEN_MULTILINGUAL_CLIENT_SECRET:citizen-multilingual-secret}   # local-dev default only
+    ms-pharmacy-sentinel:
+      client-secret: ${PHARMACY_SENTINEL_SERVICE_CLIENT_SECRET:pharmacy-sentinel-service-secret}   # local-dev default only
+    ms-health-data-exchange:
+      client-secret: ${HEALTH_DATA_EXCHANGE_CLIENT_SECRET:health-data-exchange-secret}   # local-dev default only
 
   # Groups' frontend login clients (see application.yml), with their local return URLs.
   frontend-clients:
     pharmacy-sentinel:
       redirect-uris: ${SENTINEL_REDIRECT_URIS:http://localhost:5173/auth/callback}
+    g1-portal:                        # space-selector-ui (5174) and g1-portal-ui (5173) in local dev
+      redirect-uris: ${G1_PORTAL_REDIRECT_URIS:http://localhost:5174/auth/callback,http://localhost:5173/auth/callback}
+      post-logout-redirect-uris: ${G1_PORTAL_POST_LOGOUT_REDIRECT_URIS:http://localhost:5174/}
+    supervision-dashboard:
+      redirect-uris: ${SUPERVISION_REDIRECT_URIS:http://localhost:5175/auth/callback}
+      post-logout-redirect-uris: ${SUPERVISION_POST_LOGOUT_REDIRECT_URIS:http://localhost:5175/}
+    macert-soc:                       # S3 frontend in local dev (port 5176)
+      redirect-uris: ${MACERT_FRONT_REDIRECT_URIS:http://localhost:5176/auth/callback}
