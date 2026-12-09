@@ -69,3 +69,6 @@ identity:
       post-logout-redirect-uris: ${SUPERVISION_POST_LOGOUT_REDIRECT_URIS:http://localhost:5175/}
     macert-soc:                       # S3 frontend in local dev (port 5176)
       redirect-uris: ${MACERT_FRONT_REDIRECT_URIS:http://localhost:5176/auth/callback}
+    mdp-portal:                       # G4 mdp-portal in local dev (port 5174, like our selector: run one at a time)
+      redirect-uris: ${MDP_PORTAL_REDIRECT_URIS:http://localhost:5174/auth/callback}
+      post-logout-redirect-uris: ${MDP_PORTAL_POST_LOGOUT_REDIRECT_URIS:http://localhost:5174/}

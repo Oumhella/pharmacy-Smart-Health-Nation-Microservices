@@ -30,6 +30,19 @@ public class CurrentActor {
     }
 
     /**
+     * True if the caller is limited to creating brand-new PHARMACIEN accounts: it holds the
+     * pharmacist-creation scope (G2 Sentinel) but cannot manage every account.
+     */
+    public boolean isLimitedToNewPharmacists() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated() || canManageAllAccounts()) {
+            return false;
+        }
+        String scope = "SCOPE_" + MethodSecurityConfig.PHARMACIST_CREATION_SCOPE;
+        return authentication.getAuthorities().stream().anyMatch(a -> scope.equals(a.getAuthority()));
+    }
+
+    /**
      * True if the caller may manage every account (same rule as {@code MethodSecurityConfig.CAN_MANAGE_ACCOUNTS}):
      * a client with the account-management scope or a SUPER_ADMIN user. False for a receptionist.
      */

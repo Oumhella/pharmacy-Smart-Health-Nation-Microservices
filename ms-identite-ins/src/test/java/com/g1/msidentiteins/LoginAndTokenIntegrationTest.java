@@ -274,7 +274,6 @@ class LoginAndTokenIntegrationTest {
         // S3's alert sources: no scope, sub = the exact service name S3 expects, no access to accounts
         Map<String, String> alertSources = Map.of("ms-identite-ins", "identite-ins-secret", "ms-ia-fraude", "ia-fraude-secret",
                 "ms-citizen-multilingual", "citizen-multilingual-secret",
-                "ms-pharmacy-sentinel", "pharmacy-sentinel-service-secret",
                 "ms-health-data-exchange", "health-data-exchange-secret");
         for (Map.Entry<String, String> source : alertSources.entrySet()) {
             HttpResponse<String> alert = tokenRequest(source.getKey(), source.getValue(), "grant_type=client_credentials");
@@ -288,6 +287,100 @@ class LoginAndTokenIntegrationTest {
             assertThat(tokenRequest(source.getKey(), source.getValue(), "grant_type=client_credentials&scope=comptes.lecture")
                     .statusCode()).isEqualTo(400);
         }
+    }
+
+    /**
+     * G2 ms-pharmacy-sentinel: still identified by its sub for S3's alerts, and now reads accounts
+     * (comptes.lecture) and creates brand-new PHARMACIEN accounts (comptes.pharmaciens.creation), nothing else.
+     */
+    @Test
+    void pharmacySentinelServiceClientReadsAccountsAndCreatesOnlyNewPharmacists() throws Exception {
+        // without a scope parameter the token has no scope (what S3's alerts use, unchanged)
+        HttpResponse<String> plain = tokenRequest("ms-pharmacy-sentinel", "pharmacy-sentinel-service-secret",
+                "grant_type=client_credentials");
+        assertThat(plain.statusCode()).as(plain.body()).isEqualTo(200);
+        String plainToken = objectMapper.readTree(plain.body()).path("access_token").asText();
+        assertThat(claims(plainToken).has("scope")).isFalse();
+        assertThat(apiAs(plainToken, "GET", "/api/v1/ins/comptes/pharmaciens", null).statusCode()).isEqualTo(403);
+
+        HttpResponse<String> issued = tokenRequest("ms-pharmacy-sentinel", "pharmacy-sentinel-service-secret",
+                "grant_type=client_credentials&scope=comptes.lecture%20comptes.pharmaciens.creation");
+        assertThat(issued.statusCode()).as(issued.body()).isEqualTo(200);
+        String sentinel = objectMapper.readTree(issued.body()).path("access_token").asText();
+        JsonNode sentinelClaims = claims(sentinel);
+        assertThat(sentinelClaims.path("sub").asText()).as("S3 still recognises it").isEqualTo("ms-pharmacy-sentinel");
+        assertThat(sentinelClaims.path("scope").toString()).contains("comptes.lecture", "comptes.pharmaciens.creation");
+        assertThat(tokenRequest("ms-pharmacy-sentinel", "pharmacy-sentinel-service-secret",
+                "grant_type=client_credentials&scope=comptes.gestion").statusCode()).as("never the full scope").isEqualTo(400);
+
+        // read: the directory works
+        assertThat(apiAs(sentinel, "GET", "/api/v1/ins/comptes/pharmaciens?size=1", null).statusCode()).isEqualTo(200);
+
+        // CIN check before creating: free (any spelling), bad or missing CIN refused, scope needed
+        String cin = cin(14);
+        String email = "sentinel.pharma." + RUN + "@example.ma";
+        String check = "/api/v1/ins/comptes/pharmaciens/verification-cin?cin=";
+        HttpResponse<String> free = apiAs(sentinel, "GET", check + cin.toLowerCase(), null);
+        assertThat(free.statusCode()).as(free.body()).isEqualTo(200);
+        assertThat(free.body()).isEqualTo("{\"exists\":false}");
+        assertThat(apiAs(sentinel, "GET", check + "12-not-a-cin", null).statusCode()).isEqualTo(400);
+        assertThat(apiAs(sentinel, "GET", "/api/v1/ins/comptes/pharmaciens/verification-cin", null).statusCode()).isEqualTo(400);
+        assertThat(apiAs(plainToken, "GET", check + cin, null).statusCode()).isEqualTo(403);
+
+        // create a new pharmacist (officine registration)
+        String newPharmacist = """
+                {"nom": "Officine", "prenom": "Pharma", "cin": "%s", "email": "%s", "telephone": "+212612345678"}
+                """;
+        HttpResponse<String> created = apiAs(sentinel, "POST", "/api/v1/ins/comptes/pharmaciens", newPharmacist.formatted(cin, email));
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+        JsonNode pharmacist = objectMapper.readTree(created.body());
+        long pharmacistId = pharmacist.path("compte").path("id").asLong();
+        assertThat(pharmacist.path("compte").path("roles").toString()).isEqualTo("[\"PHARMACIEN\"]");
+        assertThat(pharmacist.path("inpe").asText()).isNotBlank();
+        assertThat(objectMapper.readTree(apiAs(sentinel, "GET", "/api/v1/ins/comptes/pharmaciens/" + pharmacistId, null).body())
+                .path("compte").path("cin").asText()).as("read back by id, to link the officine").isEqualTo(cin);
+        JsonNode found = objectMapper.readTree(apiAs(sentinel, "GET", check + cin, null).body());
+        assertThat(found.path("exists").asBoolean()).isTrue();
+        assertThat(found.path("pharmacien").path("id").asLong()).isEqualTo(pharmacistId);
+        assertThat(found.path("pharmacien").path("statut").asText()).isEqualTo("ACTIF");
+        assertThat(found.path("pharmacien").path("inpe").asText()).isEqualTo(pharmacist.path("inpe").asText());
+
+        // an existing CIN is refused, even with its own e-mail: no role added to someone else's account
+        String doctorCin = cin(15);
+        String doctorEmail = "sentinel.doctor." + RUN + "@example.ma";
+        long doctorId = createDoctor(doctorCin, doctorEmail, "CHU-RAB-01");
+        assertThat(apiAs(sentinel, "GET", check + doctorCin, null).body()).as("another role: no details")
+                .isEqualTo("{\"exists\":true}");
+        String patientCin = cin(18);
+        String patientIns = "INS-LT-" + RUN.toUpperCase() + "-SEN";
+        insertIdentity(patientIns, patientCin.toLowerCase(), "QUALIFIEE", null);
+        assertThat(api("POST", "/api/v1/ins/comptes/patients", """
+                {"ins": "%s", "email": "sentinel.patient.%s@example.ma"}
+                """.formatted(patientIns, RUN)).statusCode()).isEqualTo(201);
+        assertThat(apiAs(sentinel, "GET", check + patientCin, null).body()).as("a patient: no details")
+                .isEqualTo("{\"exists\":true}");
+        HttpResponse<String> existing = apiAs(sentinel, "POST", "/api/v1/ins/comptes/pharmaciens",
+                newPharmacist.formatted(doctorCin, doctorEmail));
+        assertThat(existing.statusCode()).as(existing.body()).isEqualTo(409);
+        assertThat(objectMapper.readTree(existing.body()).path("code").asText()).isEqualTo("CIN_DEJA_UTILISE");
+        assertThat(objectMapper.readTree(api("GET", "/api/v1/ins/comptes/medecins/" + doctorId, null).body())
+                .path("compte").path("roles").toString()).isEqualTo("[\"MEDECIN\"]");
+        assertThat(apiAs(sentinel, "POST", "/api/v1/ins/comptes/pharmaciens", newPharmacist.formatted(cin, email))
+                .statusCode()).as("same pharmacist twice").isEqualTo(409);
+
+        // nothing else: no update, no deactivation, no other role, no patients
+        assertThat(apiAs(sentinel, "PATCH", "/api/v1/ins/comptes/pharmaciens/" + pharmacistId,
+                "{\"telephone\": \"+212600000001\"}").statusCode()).isEqualTo(403);
+        assertThat(apiAs(sentinel, "DELETE", "/api/v1/ins/comptes/pharmaciens/" + pharmacistId, null).statusCode()).isEqualTo(403);
+        assertThat(apiAs(sentinel, "POST", "/api/v1/ins/comptes/chercheurs", newPharmacist.formatted(cin(16), "x." + RUN + "@example.ma"))
+                .statusCode()).isEqualTo(403);
+        assertThat(apiAs(sentinel, "GET", "/api/v1/ins/comptes/patients", null).statusCode()).isEqualTo(403);
+
+        // an account manager keeps the usual rule: the PHARMACIEN role is added to the doctor's account
+        HttpResponse<String> byManager = api("POST", "/api/v1/ins/comptes/pharmaciens", newPharmacist.formatted(doctorCin, doctorEmail));
+        assertThat(byManager.statusCode()).as(byManager.body()).isEqualTo(201);
+        assertThat(objectMapper.readTree(byManager.body()).path("compte").path("roles").toString())
+                .isEqualTo("[\"MEDECIN\",\"PHARMACIEN\"]");
     }
 
     /** S3's frontend (G4): public client macert-soc, PKCE login on its own return URL (dev: port 5176). */
@@ -317,6 +410,51 @@ class LoginAndTokenIntegrationTest {
         HttpResponse<String> noPkce = browser.send(htmlGet(url("/oauth2/authorize?response_type=code&client_id=macert-soc"
                 + "&scope=openid&redirect_uri=" + enc(front))), HttpResponse.BodyHandlers.ofString());
         assertThat(location(noPkce)).as(noPkce.body()).startsWith(front).contains("error=");
+    }
+
+    /** G4's patient portal (ms-mdp-clinique): public client mdp-portal; a patient gets roles PATIENT + ins. */
+    @Test
+    void mdpPortalLetsAPatientLogInWithPkce() throws Exception {
+        String portal = "http://localhost:5174/auth/callback";
+        String cin = cin(17);
+        String email = "mdp.patient." + RUN + "@example.ma";
+        String ins = "INS-LT-" + RUN.toUpperCase() + "-MDP";
+        insertIdentity(ins, cin.toLowerCase(), "QUALIFIEE", null);
+        assertThat(api("POST", "/api/v1/ins/comptes/patients", """
+                {"ins": "%s", "email": "%s"}
+                """.formatted(ins, email)).statusCode()).isEqualTo(201);
+
+        var start = openLoginPage("mdp-portal", portal, null);
+        PkceCode code = authorize(start, cin, email, true);
+        assertThat(code).isNotNull();
+        HttpResponse<String> token = publicForm("/oauth2/token", "grant_type=authorization_code&client_id=mdp-portal&code="
+                + code.code() + "&redirect_uri=" + enc(portal) + "&code_verifier=" + code.verifier());
+        assertThat(token.statusCode()).as(token.body()).isEqualTo(200);
+        JsonNode body = objectMapper.readTree(token.body());
+        JsonNode claims = claims(body.path("access_token").asText());
+        assertThat(claims.path("roles").toString()).isEqualTo("[\"PATIENT\"]");
+        assertThat(claims.path("ins").asText()).isEqualTo(ins);
+        HttpResponse<String> refreshed = publicForm("/oauth2/token",
+                "grant_type=refresh_token&client_id=mdp-portal&refresh_token=" + enc(body.path("refresh_token").asText()));
+        assertThat(refreshed.statusCode()).as(refreshed.body()).isEqualTo(200);
+
+        // logout (latest id_token) returns to the portal's home page and ends the session
+        HttpClient sameBrowser = start.getKey().client();
+        HttpResponse<String> logout = sameBrowser.send(htmlGet(url("/connect/logout?id_token_hint="
+                + enc(objectMapper.readTree(refreshed.body()).path("id_token").asText())
+                + "&client_id=mdp-portal&post_logout_redirect_uri=" + enc("http://localhost:5174/"))), HttpResponse.BodyHandlers.ofString());
+        assertThat(logout.statusCode()).as(logout.body()).isEqualTo(302);
+        assertThat(location(logout)).isEqualTo("http://localhost:5174/");
+
+        // the scopes the portal asks for ("openid profile") are accepted; without PKCE nothing is issued
+        HttpClient browser = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+        HttpResponse<String> withProfile = browser.send(htmlGet(url("/oauth2/authorize?response_type=code&client_id=mdp-portal"
+                + "&scope=openid%20profile&redirect_uri=" + enc(portal) + "&state=s&code_challenge=" + challenge(randomVerifier())
+                + "&code_challenge_method=S256")), HttpResponse.BodyHandlers.ofString());
+        assertThat(location(withProfile)).as(withProfile.body()).endsWith("/login");
+        HttpResponse<String> noPkce = browser.send(htmlGet(url("/oauth2/authorize?response_type=code&client_id=mdp-portal"
+                + "&scope=openid&redirect_uri=" + enc(portal))), HttpResponse.BodyHandlers.ofString());
+        assertThat(location(noPkce)).as(noPkce.body()).startsWith(portal).contains("error=");
     }
 
     /** The G1 frontends' public client: space-selector-ui logs in on its own return URL (dev: port 5174). */

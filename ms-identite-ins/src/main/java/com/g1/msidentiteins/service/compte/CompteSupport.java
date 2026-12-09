@@ -43,6 +43,8 @@ public class CompteSupport {
      *     its old roles, so adding one would silently bring them back);</li>
      *     <li>new account: the e-mail must be unused (409 EMAIL_DEJA_UTILISE).</li>
      * </ul>
+     * A caller limited to the pharmacist-creation scope (G2 Sentinel) may only create new accounts:
+     * an existing CIN is refused (409 CIN_DEJA_UTILISE) instead of getting the role added.
      */
     public User createOrAddRole(Role role, CompteCreateRequest request) {
         if (role == Role.SUPER_ADMIN) {
@@ -51,6 +53,9 @@ public class CompteSupport {
         String cin = normaliseCin(request.cin());
         String email = normaliseEmail(request.email());
         Optional<User> existing = users.findByCin(cin);
+        if (existing.isPresent() && currentActor.isLimitedToNewPharmacists()) {
+            throw CompteErrors.cinDejaUtilise();
+        }
         if (existing.isPresent()) {
             User user = existing.get();
             if (!user.getEmail().equals(email)) {
@@ -133,6 +138,11 @@ public class CompteSupport {
     public void deactivate(User user) {
         user.setStatutCompte(StatutCompte.INACTIF);
         touch(user);
+    }
+
+    /** The account holding this CIN (any role, patients and super admins included), if any. */
+    public Optional<User> findByCin(String cin) {
+        return users.findByCin(normaliseCin(cin));
     }
 
     public void touch(User user) {

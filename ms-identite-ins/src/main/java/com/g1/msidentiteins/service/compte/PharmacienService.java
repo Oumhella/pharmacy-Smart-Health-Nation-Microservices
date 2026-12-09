@@ -8,6 +8,7 @@ import com.g1.msidentiteins.repository.PharmacienRepository;
 import com.g1.msidentiteins.web.dto.compte.CompteCreateRequest;
 import com.g1.msidentiteins.web.dto.compte.CompteUpdateRequest;
 import com.g1.msidentiteins.web.dto.compte.PharmacienResponse;
+import com.g1.msidentiteins.web.dto.compte.VerificationCinResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -21,11 +22,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class PharmacienService extends AbstractUserRoleService<CompteCreateRequest, CompteUpdateRequest, PharmacienResponse> {
 
+    private final CompteSupport comptes;
     private final PharmacienRepository pharmaciens;
     private final PharmacienMapper mapper;
 
     public PharmacienService(CompteSupport comptes, PharmacienRepository pharmaciens, PharmacienMapper mapper) {
         super(comptes);
+        this.comptes = comptes;
         this.pharmaciens = pharmaciens;
         this.mapper = mapper;
     }
@@ -54,6 +57,22 @@ public class PharmacienService extends AbstractUserRoleService<CompteCreateReque
     @Transactional(readOnly = true)
     public Page<PharmacienResponse> getAll(Pageable pageable) {
         return pharmaciens.findAllBy(pageable).map(mapper::toResponse);
+    }
+
+    /**
+     * Whether this CIN already has an account, whatever its role (G2 Sentinel checks before creating,
+     * since creation answers 409 CIN_DEJA_UTILISE for any existing account). Only a PHARMACIEN account
+     * is described (id, status, INPE); any other account is just "exists".
+     */
+    @Transactional(readOnly = true)
+    public VerificationCinResponse verifierCin(String cin) {
+        return comptes.findByCin(cin)
+                .map(user -> user.hasRole(Role.PHARMACIEN)
+                        ? pharmaciens.findWithUserByUserId(user.getId())
+                                .map(p -> VerificationCinResponse.pharmacien(user.getId(), user.getStatutCompte(), p.getInpe()))
+                                .orElseGet(VerificationCinResponse::autreCompte)
+                        : VerificationCinResponse.autreCompte())
+                .orElseGet(VerificationCinResponse::libre);
     }
 
     @Override

@@ -74,7 +74,7 @@ Each client is created only if its secret is set. Leave a secret empty to skip t
 | `IDENTITE_INS_CLIENT_ID` / `IDENTITE_INS_CLIENT_SECRET` 🔒 | Optional | same | `ms-identite-ins` / empty | S3 alert source (G1, this service); S3 checks the token's `sub` | Set the secret only when that service sends alerts to S3; send it to its team. |
 | `IA_FRAUDE_CLIENT_ID` / `IA_FRAUDE_CLIENT_SECRET` 🔒 | Optional | same | `ms-ia-fraude` / empty | S3 alert source (G1); S3 checks the token's `sub` | Set the secret only when that service sends alerts to S3; send it to its team. |
 | `CITIZEN_MULTILINGUAL_CLIENT_ID` / `CITIZEN_MULTILINGUAL_CLIENT_SECRET` 🔒 | Optional | same | `ms-citizen-multilingual` / empty | S3 alert source (G2); S3 checks the token's `sub` | Set the secret only when that service sends alerts to S3; send it to its team. |
-| `PHARMACY_SENTINEL_SERVICE_CLIENT_ID` / `PHARMACY_SENTINEL_SERVICE_CLIENT_SECRET` 🔒 | Optional | same | `ms-pharmacy-sentinel` / empty | S3 alert source (G2, backend (not the `pharmacy-sentinel` login client)); S3 checks the token's `sub` | Set the secret only when that service sends alerts to S3; send it to its team. |
+| `PHARMACY_SENTINEL_SERVICE_CLIENT_ID` / `PHARMACY_SENTINEL_SERVICE_CLIENT_SECRET` 🔒 | Optional | same | `ms-pharmacy-sentinel` / empty | G2 Sentinel backend (not the `pharmacy-sentinel` login client): S3 alert source (S3 checks `sub`), reads accounts (`comptes.lecture`) and creates **new** pharmacist accounts (`comptes.pharmaciens.creation`) | Set the secret only when that service sends alerts to S3; send it to its team. |
 | `HEALTH_DATA_EXCHANGE_CLIENT_ID` / `HEALTH_DATA_EXCHANGE_CLIENT_SECRET` 🔒 | Optional | same | `ms-health-data-exchange` / empty | S3 alert source (G5); S3 checks the token's `sub` | Set the secret only when that service sends alerts to S3; send it to its team. |
 
 Keep the default client ids: the other groups have them in their own configuration.
@@ -100,13 +100,16 @@ Each client is created only if its redirect URIs are set. Rules for every URI:
 | `MACERT_FRONT_CLIENT_ID` | Optional | client id | `macert-soc` | | S3 ms-macert-soc frontend (G4). Keep the default. |
 | `MACERT_FRONT_REDIRECT_URIS` | **Check** | list of URLs | empty = not created | `http://172.16.1.224:5176/auth/callback` | Port 5176. Ask S3's team for the real URL on the server. |
 | `MACERT_FRONT_POST_LOGOUT_REDIRECT_URIS` | Optional | list of URLs | empty | `http://172.16.1.224:5176/` | Only if that frontend calls `/connect/logout`. |
+| `MDP_PORTAL_CLIENT_ID` | Optional | client id | `mdp-portal` | | G4 ms-mdp-clinique patient portal (Dossier médical). Keep the default. |
+| `MDP_PORTAL_REDIRECT_URIS` | **Check** | list of URLs | empty = not created | `http://172.16.1.224:5174/auth/callback` | Port 5174 on G4's LXC. Add its origin to the gateway's `CORS_ALLOWED_ORIGINS`. |
+| `MDP_PORTAL_POST_LOGOUT_REDIRECT_URIS` | Optional | list of URLs | empty | `http://172.16.1.224:5174/` | Page the browser returns to after `/connect/logout`. |
 
 ### Token lifetimes (Advanced, not in `.env.example`)
 
 | Variables | Allowed values | Default | Guidelines |
 |---|---|---|---|
-| `DEV_CLIENT_ACCESS_TOKEN_TTL`, `DEV_BACKOFFICE_CLIENT_ACCESS_TOKEN_TTL`, `ENTREPOT_CLIENT_ACCESS_TOKEN_TTL`, `DPI_INGEST_CLIENT_ACCESS_TOKEN_TTL`, `MDP_CLINIQUE_CLIENT_ACCESS_TOKEN_TTL`, `MACERT_SOC_CLIENT_ACCESS_TOKEN_TTL`, `CERTIFICATION_DM_IA_CLIENT_ACCESS_TOKEN_TTL`, `IDENTITE_INS_CLIENT_ACCESS_TOKEN_TTL`, `IA_FRAUDE_CLIENT_ACCESS_TOKEN_TTL`, `CITIZEN_MULTILINGUAL_CLIENT_ACCESS_TOKEN_TTL`, `PHARMACY_SENTINEL_SERVICE_CLIENT_ACCESS_TOKEN_TTL`, `HEALTH_DATA_EXCHANGE_CLIENT_ACCESS_TOKEN_TTL`, `SENTINEL_ACCESS_TOKEN_TTL`, `G1_PORTAL_ACCESS_TOKEN_TTL`, `SUPERVISION_ACCESS_TOKEN_TTL`, `MACERT_FRONT_ACCESS_TOKEN_TTL` | duration | `15m` | How long an access token works. Keep `15m`: a removed role or a deactivated account takes effect within that time. Do not deploy a short value used for testing (such as `2m`). |
-| `SENTINEL_REFRESH_TOKEN_TTL`, `G1_PORTAL_REFRESH_TOKEN_TTL`, `SUPERVISION_REFRESH_TOKEN_TTL`, `MACERT_FRONT_REFRESH_TOKEN_TTL` | duration | `8h` | A browser session left unused this long must log in again. Each refresh gives a new refresh token. `8h` covers a working day. |
+| `DEV_CLIENT_ACCESS_TOKEN_TTL`, `DEV_BACKOFFICE_CLIENT_ACCESS_TOKEN_TTL`, `ENTREPOT_CLIENT_ACCESS_TOKEN_TTL`, `DPI_INGEST_CLIENT_ACCESS_TOKEN_TTL`, `MDP_CLINIQUE_CLIENT_ACCESS_TOKEN_TTL`, `MACERT_SOC_CLIENT_ACCESS_TOKEN_TTL`, `CERTIFICATION_DM_IA_CLIENT_ACCESS_TOKEN_TTL`, `IDENTITE_INS_CLIENT_ACCESS_TOKEN_TTL`, `IA_FRAUDE_CLIENT_ACCESS_TOKEN_TTL`, `CITIZEN_MULTILINGUAL_CLIENT_ACCESS_TOKEN_TTL`, `PHARMACY_SENTINEL_SERVICE_CLIENT_ACCESS_TOKEN_TTL`, `HEALTH_DATA_EXCHANGE_CLIENT_ACCESS_TOKEN_TTL`, `SENTINEL_ACCESS_TOKEN_TTL`, `G1_PORTAL_ACCESS_TOKEN_TTL`, `SUPERVISION_ACCESS_TOKEN_TTL`, `MACERT_FRONT_ACCESS_TOKEN_TTL`, `MDP_PORTAL_ACCESS_TOKEN_TTL` | duration | `15m` | How long an access token works. Keep `15m`: a removed role or a deactivated account takes effect within that time. Do not deploy a short value used for testing (such as `2m`). |
+| `SENTINEL_REFRESH_TOKEN_TTL`, `G1_PORTAL_REFRESH_TOKEN_TTL`, `SUPERVISION_REFRESH_TOKEN_TTL`, `MACERT_FRONT_REFRESH_TOKEN_TTL`, `MDP_PORTAL_REFRESH_TOKEN_TTL` | duration | `8h` | A browser session left unused this long must log in again. Each refresh gives a new refresh token. `8h` covers a working day. |
 
 ## 6. First platform administrator
 

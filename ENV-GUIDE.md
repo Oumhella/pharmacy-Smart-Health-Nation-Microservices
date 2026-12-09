@@ -98,6 +98,8 @@ On the control plane, each LXC clones the repository and runs **its** service fr
 | `172.16.1.242` | `scripts/setup-env.sh` | `scripts/control-plane.sh gateway` | `… gateway logs -f api-gateway` |
 | `172.16.1.244` | | `scripts/control-plane.sh kafka`, then `scripts/create-kafka-topics.sh` | `… kafka logs -f` |
 
+G1's own LXC (`172.16.1.221`) runs `docker compose -f deploy-compose.yml up -d --build` (repository root): the space selector on `:5174` and g1-portal-ui on `:5173`, both static files served by nginx, the portal forwarding `/api/` to the gateway. Their addresses are baked in when the images are built: after changing one (`G1_HOST`, `GATEWAY_URL`), build again.
+
 Each LXC runs `setup-env.sh` itself: no secret has to be copied between LXCs (the identity secrets and keystore are only used on `.243`, the gateway only needs its own Redis password, the registry has none). Then check, in this order:
 
 1. **service-registry.** Open `http://172.16.1.241:8761/`: the dashboard shows.

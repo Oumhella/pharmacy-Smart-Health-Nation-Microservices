@@ -94,9 +94,10 @@ identity:
       client-id: ${CITIZEN_MULTILINGUAL_CLIENT_ID:ms-citizen-multilingual}
       client-secret: ${CITIZEN_MULTILINGUAL_CLIENT_SECRET:}
       access-token-ttl: ${CITIZEN_MULTILINGUAL_CLIENT_ACCESS_TOKEN_TTL:15m}
-    ms-pharmacy-sentinel:          # G2 ms-pharmacy-sentinel backend: S3 alert source; no scope (not the pharmacy-sentinel login client)
-      client-id: ${PHARMACY_SENTINEL_SERVICE_CLIENT_ID:ms-pharmacy-sentinel}
+    ms-pharmacy-sentinel:          # G2 ms-pharmacy-sentinel backend (not the pharmacy-sentinel login client): S3 alert
+      client-id: ${PHARMACY_SENTINEL_SERVICE_CLIENT_ID:ms-pharmacy-sentinel}   # source (sub), reads accounts, creates new pharmacists
       client-secret: ${PHARMACY_SENTINEL_SERVICE_CLIENT_SECRET:}
+      scopes: comptes.lecture,comptes.pharmaciens.creation
       access-token-ttl: ${PHARMACY_SENTINEL_SERVICE_CLIENT_ACCESS_TOKEN_TTL:15m}
     ms-health-data-exchange:       # G5 ms-health-data-exchange: S3 alert source; no scope
       client-id: ${HEALTH_DATA_EXCHANGE_CLIENT_ID:ms-health-data-exchange}
@@ -130,6 +131,12 @@ identity:
       post-logout-redirect-uris: ${MACERT_FRONT_POST_LOGOUT_REDIRECT_URIS:}
       access-token-ttl: ${MACERT_FRONT_ACCESS_TOKEN_TTL:15m}
       refresh-token-ttl: ${MACERT_FRONT_REFRESH_TOKEN_TTL:8h}  # rotated at each use
+    mdp-portal:                       # G4 ms-mdp-clinique patient portal (Dossier médical): public client
+      client-id: ${MDP_PORTAL_CLIENT_ID:mdp-portal}
+      redirect-uris: ${MDP_PORTAL_REDIRECT_URIS:}
+      post-logout-redirect-uris: ${MDP_PORTAL_POST_LOGOUT_REDIRECT_URIS:}
+      access-token-ttl: ${MDP_PORTAL_ACCESS_TOKEN_TTL:15m}
+      refresh-token-ttl: ${MDP_PORTAL_REFRESH_TOKEN_TTL:8h}  # rotated at each use
 
   # CIN + one-time-password login (every role except SUPER_ADMIN). The code is e-mailed through
   # SMTP_HOST; without it no code can be delivered (dev: logged instead, see application-dev.yml).

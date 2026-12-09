@@ -34,7 +34,8 @@ You do not need any key from G1 to validate tokens: your JWT library downloads t
 | `ms-macert-soc` | `comptes.lecture` | G4 S3 | **Read** professional accounts (`GET /api/v1/ins/comptes/**`, no patients, no super admins); call S1, S2, S4 |
 | `ms-certification-dm-ia` | *(none)* | G4 S2 | Send committee decisions to S3 (S3 checks `sub`) |
 | `ms-identite-ins`, `ms-ia-fraude` | *(none)* | G1 | Send security alerts to S3 |
-| `ms-citizen-multilingual`, `ms-pharmacy-sentinel` | *(none)* | G2 | Send security alerts to S3 |
+| `ms-pharmacy-sentinel` | `comptes.lecture comptes.pharmaciens.creation` (ask for both) | G2 | **Read** accounts; **create** a pharmacist account for a **new** CIN (`POST /api/v1/ins/comptes/pharmaciens`; an existing CIN: 409 `CIN_DEJA_UTILISE`); check a CIN first with `GET /api/v1/ins/comptes/pharmaciens/verification-cin?cin=…`; without `scope`: send security alerts to S3 |
+| `ms-citizen-multilingual` | *(none)* | G2 | Send security alerts to S3 |
 | `ms-health-data-exchange` | *(none)* | G5 | Send security alerts to S3 |
 
 Use **your own** `client_id`: the token's `sub` is the `client_id`, and the receiving services check it. A client gets only its own scope; asking for another one is refused (`400 invalid_scope`).
@@ -44,6 +45,9 @@ SECRET=c5ec1788456952235dd4beb39a5d56e60508452f00300ef60fabdb31bf29f7c1
 # with a scope
 curl -s -u ms-macert-soc:$SECRET -d grant_type=client_credentials -d scope=comptes.lecture \
      http://<gateway>:8080/oauth2/token
+# several scopes: space-separated (here %20)
+curl -s -u ms-pharmacy-sentinel:$SECRET -d grant_type=client_credentials \
+     -d scope=comptes.lecture%20comptes.pharmaciens.creation http://<gateway>:8080/oauth2/token
 # without a scope
 curl -s -u ms-certification-dm-ia:$SECRET -d grant_type=client_credentials \
      http://<gateway>:8080/oauth2/token
