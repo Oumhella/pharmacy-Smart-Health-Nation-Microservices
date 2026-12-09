@@ -303,7 +303,7 @@ const translations: Record<Language, Copy> = {
     assistantOnline: "En ligne", assistantTitle: "Assistant citoyen", assistantGreeting: "Bonjour 👋",
     assistantHelp: "Je peux vous aider avec les alertes, les pharmacies et l'orientation générale.",
     assistantPlaceholder: "Posez votre question", assistantDisclaimer: "L'assistant informe, il ne diagnostique pas et ne prescrit pas. Pour un problème de santé, consultez un professionnel.",
-    send: "Envoyer →", help: "Besoin d'aide ?",
+    send: "Envoyer", help: "Besoin d'aide ?",
     editLabel: "Modifier le message", copyMessage: "Copier le message", cancelEdit: "Annuler", resendEdit: "Renvoyer",
     stepQuestion: "Question", stepSearch: "Recherche", stepAnswer: "Réponse",
     errorEmpty: "Écrivez une question avant de l'envoyer.",
@@ -335,7 +335,7 @@ const translations: Record<Language, Copy> = {
     assistantOnline: "متصل", assistantTitle: "المساعد المواطن", assistantGreeting: "مرحباً 👋",
     assistantHelp: "يمكنني مساعدتك في التنبيهات والصيدليات والتوجيه العام.",
     assistantPlaceholder: "اكتب سؤالك", assistantDisclaimer: "المساعد يقدّم معلومات فقط، ولا يشخّص ولا يصف علاجًا. لأي مشكلة صحية، استشر مختصًا.",
-    send: "إرسال ←", help: "هل تحتاج إلى مساعدة؟",
+    send: "إرسال", help: "هل تحتاج إلى مساعدة؟",
     editLabel: "تعديل الرسالة", copyMessage: "نسخ الرسالة", cancelEdit: "إلغاء", resendEdit: "إعادة الإرسال",
     stepQuestion: "السؤال", stepSearch: "البحث", stepAnswer: "الإجابة",
     errorEmpty: "اكتب سؤالك قبل الإرسال.",
@@ -367,7 +367,7 @@ const translations: Record<Language, Copy> = {
     assistantOnline: "خدام", assistantTitle: "المساعد المواطن", assistantGreeting: "سلام 👋",
     assistantHelp: "نقدر نعاونك فالتنبيهات والصيدليات والتوجيه العام.",
     assistantPlaceholder: "كتب سؤالك", assistantDisclaimer: "المساعد كيعطي غير معلومات، ما كيشخّصش وما كيكتبش الدوا. إلا عندك مشكل صحي، سير عند الطبيب.",
-    send: "صيفط ←", help: "محتاج المساعدة؟",
+    send: "صيفط", help: "محتاج المساعدة؟",
     editLabel: "بدّل الرسالة", copyMessage: "نسخ الرسالة", cancelEdit: "إلغاء", resendEdit: "عاود صيفط",
     stepQuestion: "السؤال", stepSearch: "البحث", stepAnswer: "الجواب",
     errorEmpty: "كتب سؤالك قبل ما تصيفطو.",
@@ -399,7 +399,7 @@ const translations: Record<Language, Copy> = {
     assistantOnline: "ⵉⵏⵏⴰ", assistantTitle: "ⴰⵎⵙⵙⵏ ⵏ ⵓⵎⴰⵔⴰ", assistantGreeting: "ⴰⵣⵓⵍ 👋",
     assistantHelp: "ⵣⵎⵔⵖ ⴰⴷ ⴽ ⵙⵙⵏⵖ ⵉⵙⵍⴰⵏ، ⵜⵉⵎⵙⵙⵉⵔⵉⵏ ⴷ ⵓⵙⵏⴰⵡ ⴰⵎⴰⵜⴰ.",
     assistantPlaceholder: "ⴰⵔ ⵙⵙⵏⵇ ⵙⵇⵙⴰ", assistantDisclaimer: "ⴰⵎⵙⵙⵏ ⴰⴷ ⵉⵙⵙⵏ ⵖⴰⵙ ⵉⵙⵍⴰⵏ، ⵓⵔ ⵉⵙⵙⵏⴼ ⵓⵔ ⵉⵙⵙⵔⵙ. ⵎⴽ ⵜⵍⵍⴰ ⵜⵎⴽⴽⵉⵜ ⵏ ⵜⵏⵎⵎⵉⵔⵜ، ⵎⵙⴰⵡⴰⵍ ⴷ ⵓⵎⵙⵙⵏⴰⵏ.",
-    send: "ⴰⵣⵏ →", help: "ⵜⵃⵡⴰⵊⴷ ⴰⵙⵏⴰⵡ?",
+    send: "ⴰⵣⵏ", help: "ⵜⵃⵡⴰⵊⴷ ⴰⵙⵏⴰⵡ?",
     editLabel: "ⵙⵏⴼⵍ ⵜⴰⴱⵔⴰⵜ", copyMessage: "ⵙⵙⵉⵏⵖ ⵜⴰⴱⵔⴰⵜ", cancelEdit: "ⵙⵔ", resendEdit: "ⴰⵣⵏ ⴰⵍⵙ",
     stepQuestion: "ⴰⵙⵇⵙⴰ", stepSearch: "ⴰⴱⵔⵛⵛ", stepAnswer: "ⵜⴰⵡⴰⵔⵉⵜ",
     errorEmpty: "ⴰⵔ ⵙⵙⵏⵇ ⵙⵇⵙⴰ ⵉⵏⵏⴽ ⵙⵡⴰⵢⴰⴷ.",
@@ -617,7 +617,26 @@ export default function App() {
     }
   }
 
-  function navigate(next: View) { setView(next); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  function navigate(next: View) {
+    if (next === view) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    const updateView = () => {
+      setView(next);
+      window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+    };
+    const transitionDocument = document as Document & {
+      startViewTransition?: (callback: () => void) => unknown;
+    };
+
+    if (transitionDocument.startViewTransition) {
+      transitionDocument.startViewTransition(updateView);
+    } else {
+      updateView();
+    }
+  }
 
   function handleLogin() {
     const g1PortalUrl = import.meta.env.VITE_G1_PORTAL_URL || "http://localhost:5174";
@@ -637,12 +656,36 @@ export default function App() {
 
   return <main className="app" dir={rtl ? "rtl" : "ltr"}>
     <header className="topbar" ref={topbarRef}><button className="brand" onClick={() => navigate("home")} aria-label="Maroc Smart Health Nation accueil"><img className="brand-logo" src={brandLogo} alt="Maroc Smart Health Nation" /><span className="brand-divider" aria-hidden="true" /><span className="brand-copy">{t.brandTagline}</span></button><nav className="desktop-nav" aria-label="Navigation principale"><button className={view === "home" ? "active" : ""} aria-current={view === "home" ? "page" : undefined} onClick={() => navigate("home")}>{t.home}</button><button className={view === "alerts" ? "active" : ""} aria-current={view === "alerts" ? "page" : undefined} onClick={() => navigate("alerts")}>{t.alerts}</button><button className={view === "pharmacies" ? "active" : ""} aria-current={view === "pharmacies" ? "page" : undefined} onClick={() => navigate("pharmacies")}>{t.pharmacies}</button></nav><select value={language} onChange={(event) => setLanguage(event.target.value as Language)} aria-label="Choisir la langue"><option value="fr">Français</option><option value="ar">العربية</option><option value="darija">Darija</option><option value="zgh">ⵜⴰⵎⴰⵣⵉⵖⵜ</option></select><button type="button" className="auth-button" onClick={handleLogin}>{t.login}</button></header>
-    {view === "home" && <Home t={t} navigate={navigate} alerts={alerts} onOpenAssistant={() => setAssistantOpen(true)} />}
-    {view === "alerts" && <Alerts t={t} language={language} alerts={alerts} token={token} zones={zones} focusSignal={subscriptionFocus} />}
-    {view === "pharmacies" && <Pharmacies t={t} />}
+    <div key={view} className={`view-shell view-${view}`}>
+      {view === "home" && <Home t={t} navigate={navigate} alerts={alerts} onOpenAssistant={() => setAssistantOpen(true)} />}
+      {view === "alerts" && <Alerts t={t} language={language} alerts={alerts} token={token} zones={zones} focusSignal={subscriptionFocus} />}
+      {view === "pharmacies" && <Pharmacies t={t} />}
+    </div>
     <AssistantWidget open={assistantOpen} setOpen={setAssistantOpen} t={t} extras={extras} message={message} setMessage={setMessage} messages={messages} loading={loading} error={error} clear={clearConversation} submit={submit} onEdit={resendEdited} onRetry={retry} canRetry={failedTurn !== null && !loading} onAction={openAction} onQuickReply={(text) => void sendQuestion(text)} onTranslate={translateReply} translatingId={translatingId} />
     <footer><span>MAROC SMART HEALTH NATION</span><span>{t.footerSources}</span></footer>
   </main>;
+}
+
+type UiIconName = "location" | "language" | "assistant" | "search" | "pharmacy" | "arrow" | "send" | "copy" | "volume" | "stop" | "edit" | "clear" | "expand" | "close";
+
+function UiIcon({ name, size = 20 }: { name: UiIconName; size?: number }) {
+  const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  switch (name) {
+    case "location": return <svg {...common}><path d="M20 10.2c0 5.2-8 10.1-8 10.1S4 15.4 4 10.2a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.4" /></svg>;
+    case "language": return <svg {...common}><circle cx="12" cy="12" r="8.5" /><path d="M3.8 12h16.4M12 3.5c2.2 2.3 3.2 5.1 3.2 8.5S14.2 18.2 12 20.5M12 3.5C9.8 5.8 8.8 8.6 8.8 12s1 6.2 3.2 8.5" /></svg>;
+    case "assistant": return <svg {...common}><path d="M20.5 11.4a7.5 7.5 0 0 1-7.5 7.5H8l-4.5 2.6v-5.1A7.5 7.5 0 0 1 3.5 11a7.5 7.5 0 0 1 7.5-7.5H13a7.5 7.5 0 0 1 7.5 7.9Z" /><path d="M8 11.5h.01M12 11.5h.01M16 11.5h.01" strokeWidth="2.5" /></svg>;
+    case "search": return <svg {...common}><circle cx="10.8" cy="10.8" r="6.3" /><path d="m16 16 4.6 4.6" /></svg>;
+    case "pharmacy": return <svg {...common}><path d="M10 3.5h4v6.5h6.5v4H14v6.5h-4V14H3.5v-4H10Z" /></svg>;
+    case "arrow": return <svg {...common}><path d="M4 12h15M13 6l6 6-6 6" /></svg>;
+    case "send": return <svg {...common}><path d="m20.5 3.5-17 7.1 7.1 2.8 2.8 7.1 7.1-17Z" /><path d="m10.6 13.4 4.1-4.1" /></svg>;
+    case "copy": return <svg {...common}><rect x="8" y="8" width="11" height="11" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>;
+    case "volume": return <svg {...common}><path d="M4 10v4h3l4 3V7l-4 3H4Z" /><path d="M15 9.5a4 4 0 0 1 0 5M17.5 7a7.5 7.5 0 0 1 0 10" /></svg>;
+    case "stop": return <svg {...common}><rect x="7" y="7" width="10" height="10" rx="1.5" /></svg>;
+    case "edit": return <svg {...common}><path d="m5 16-.8 3.8L8 19l10.8-10.8a2.1 2.1 0 0 0-3-3Z" /><path d="m14.5 5.5 3 3" /></svg>;
+    case "clear": return <svg {...common}><path d="M5 7h14M9 7V5h6v2M7 7l.7 12h8.6L17 7M10 11v4M14 11v4" /></svg>;
+    case "expand": return <svg {...common}><path d="m8 4-4 4M4 4h4M4 4v4M16 20l4-4M20 20h-4M20 20v-4" /></svg>;
+    case "close": return <svg {...common}><path d="m6 6 12 12M18 6 6 18" /></svg>;
+  }
 }
 
 function Home({ t, navigate, alerts, onOpenAssistant }: { t: Copy; navigate: (view: View) => void; alerts: AlertItem[] | null; onOpenAssistant: () => void }) {
@@ -654,17 +697,17 @@ function Home({ t, navigate, alerts, onOpenAssistant }: { t: Copy; navigate: (vi
         <button className="hero-action" onClick={() => navigate("alerts")}>
           <span className="hero-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" /><path d="M13.7 20a2 2 0 0 1-3.4 0" /></svg></span>
           <span className="hero-action-text"><b>{t.viewAlerts}</b><small>{t.heroAlertsDesc}</small></span>
-          <span className="hero-action-arrow" aria-hidden="true">→</span>
+          <span className="hero-action-arrow" aria-hidden="true"><UiIcon name="arrow" size={18} /></span>
         </button>
         <button className="hero-action" onClick={() => navigate("pharmacies")}>
           <span className="hero-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z" /></svg></span>
           <span className="hero-action-text"><b>{t.pharmaciesTitle}</b><small>{t.heroPharmaciesDesc}</small></span>
-          <span className="hero-action-arrow" aria-hidden="true">→</span>
+          <span className="hero-action-arrow" aria-hidden="true"><UiIcon name="arrow" size={18} /></span>
         </button>
         <button className="hero-action" onClick={onOpenAssistant}>
           <span className="hero-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8 8 0 0 1-8 8H7l-4 3v-6.2A8 8 0 0 1 8 3.5h5a8 8 0 0 1 8 8Z" /><circle cx="9" cy="11.5" r="1" fill="currentColor" stroke="none" /><circle cx="13" cy="11.5" r="1" fill="currentColor" stroke="none" /><circle cx="17" cy="11.5" r="1" fill="currentColor" stroke="none" /></svg></span>
           <span className="hero-action-text"><b>{t.talkAssistant}</b><small>{t.heroAssistantDesc}</small></span>
-          <span className="hero-action-arrow" aria-hidden="true">→</span>
+          <span className="hero-action-arrow" aria-hidden="true"><UiIcon name="arrow" size={18} /></span>
         </button>
       </div>
     </div>
@@ -676,14 +719,14 @@ function Home({ t, navigate, alerts, onOpenAssistant }: { t: Copy; navigate: (vi
       </div>
       <div className="hero-dots" aria-hidden="true" />
     </div>
-  </section><section className="section intro"><div><p className="eyebrow">{t.featuredEyebrow}</p><h2>{t.featuredTitle}</h2></div><button className="outline" onClick={() => navigate("alerts")}>{t.allAlerts} →</button></section><AlertCards t={t} alerts={alerts} /><section className="section feature-strip"><div><span className="feature-icon">⌖</span><h3>{t.featureNearTitle}</h3><p>{t.featureNearText}</p></div><div><span className="feature-icon">✦</span><h3>{t.featureLanguageTitle}</h3><p>{t.featureLanguageText}</p></div><div><span className="feature-icon">◌</span><h3>{t.featureAssistantTitle}</h3><p>{t.featureAssistantText}</p></div></section></>;
+  </section><section className="section intro"><div><p className="eyebrow">{t.featuredEyebrow}</p><h2>{t.featuredTitle}</h2></div><button className="outline" onClick={() => navigate("alerts")}><span>{t.allAlerts}</span><UiIcon name="arrow" size={16} /></button></section><AlertCards t={t} alerts={alerts} /><section className="section feature-strip"><div><span className="feature-icon"><UiIcon name="location" size={20} /></span><h3>{t.featureNearTitle}</h3><p>{t.featureNearText}</p></div><div><span className="feature-icon"><UiIcon name="language" size={20} /></span><h3>{t.featureLanguageTitle}</h3><p>{t.featureLanguageText}</p></div><div><span className="feature-icon"><UiIcon name="assistant" size={20} /></span><h3>{t.featureAssistantTitle}</h3><p>{t.featureAssistantText}</p></div></section></>;
 }
 
 function severityTone(severity: string) { return /crit|high|urgent|important/i.test(severity) ? "amber" : "blue"; }
 
 function AlertCards({ t, alerts }: { t: Copy; alerts: AlertItem[] | null }) {
   if (!alerts || alerts.length === 0) {
-    return <section className="alert-grid"><div className="no-results"><span>⌖</span><b>{t.alertsEmpty}</b><p>{t.alertsEmptyText}</p></div></section>;
+    return <section className="alert-grid"><div className="no-results"><span><UiIcon name="location" size={22} /></span><b>{t.alertsEmpty}</b><p>{t.alertsEmptyText}</p></div></section>;
   }
   return <section className="alert-grid">{alerts.map((alert) => <article className={`alert-card ${severityTone(alert.severity)}`} key={alert.alert_id}><span className="pill">{alert.severity}</span><p className="location">{alert.province_code}</p><h3>{alert.title}</h3><p>{alert.message}</p></article>)}</section>;
 }
@@ -698,7 +741,7 @@ function Alerts({ t, language, alerts, token, zones, focusSignal }: { t: Copy; l
       <p className="lead">{t.alertsLead}</p>
       <div className="alerts-toolbar"><button className="primary" type="button" onClick={scrollToForm}>{extras.subscribeCta}</button></div>
       {!alerts || alerts.length === 0
-        ? <div className="no-results"><span>⌖</span><b>{t.alertsEmpty}</b><p>{t.alertsEmptyText}</p></div>
+        ? <div className="no-results"><span><UiIcon name="location" size={22} /></span><b>{t.alertsEmpty}</b><p>{t.alertsEmptyText}</p></div>
         : <div className="alert-list">{alerts.map((alert) => <article className={`list-card ${severityTone(alert.severity)}`} key={alert.alert_id}><div className="list-icon">!</div><div><span className="pill">{alert.severity}</span><p className="location">{alert.province_code}</p><h2>{alert.title}</h2><p>{alert.message}</p></div></article>)}</div>}
       <SubscriptionPanel language={language} token={token} zones={zones} focusSignal={focusSignal} />
     </section>
@@ -1082,7 +1125,7 @@ function Pharmacies({ t }: { t: Copy }) {
   useEffect(() => { setCity(t.allCities); setMedicine(t.allMedicines); }, [t]);
   const pharmacies = pharmacyData.filter((pharmacy) => { const search = query.toLowerCase(); return (!search || `${pharmacy.name} ${pharmacy.city} ${pharmacy.area}`.toLowerCase().includes(search)) && (city === t.allCities || pharmacy.city === city) && (medicine === t.allMedicines || pharmacy.medicines.includes(medicine)) && (!openOnly || pharmacy.open); });
   const selected = pharmacyData.find((pharmacy) => pharmacy.id === selectedId) ?? pharmacies[0];
-  return <section className="map-page"><div className="map-heading"><div><p className="eyebrow">{t.orientation}</p><h1>{t.pharmaciesTitle}</h1><p>{t.pharmaciesLead}</p></div><span className="demo-badge">{t.demoData}</span></div><div className="map-search"><span className="search-icon">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.searchPlaceholder} /><span className="search-divider" /><select value={city} onChange={(event) => setCity(event.target.value)}><option>{t.allCities}</option><option>Tétouan</option><option>Martil</option><option>M'diq</option></select><select value={medicine} onChange={(event) => setMedicine(event.target.value)}><option>{t.allMedicines}</option><option>Paracétamol</option><option>Amoxicilline</option><option>Insuline</option><option>Vitamine D</option></select><button className={openOnly ? "filter-toggle selected" : "filter-toggle"} onClick={() => setOpenOnly(!openOnly)}>{t.openNow}</button></div><div className="map-layout"><aside className="pharmacy-results"><div className="results-header"><b>{pharmacies.length} {t.results}</b><span>{t.sortDistance}</span></div>{pharmacies.map((pharmacy) => <button className={selected?.id === pharmacy.id ? "pharmacy-result selected" : "pharmacy-result"} key={pharmacy.id} onClick={() => setSelectedId(pharmacy.id)}><div className="pharmacy-photo">✚</div><div className="pharmacy-content"><div className="result-top"><b>{pharmacy.name}</b><span>{pharmacy.distance}</span></div><p>{pharmacy.area}, {pharmacy.city}</p><span className={pharmacy.open ? "open-status" : "closed-status"}>{pharmacy.open ? t.open : t.closed}</span><small>{pharmacy.medicines.slice(0, 2).join(" · ")}</small></div></button>)}{pharmacies.length === 0 && <div className="no-results"><span>⌖</span><b>{t.noResultsTitle}</b><p>{t.noResultsText}</p></div>}</aside><PharmacyMap pharmacies={pharmacies} selectedId={selected?.id} onSelect={setSelectedId} openLabel={t.open} closedLabel={t.closed} /><div className="map-visual" aria-hidden="true"><div className="map-grid-lines" /></div></div></section>;
+  return <section className="map-page"><div className="map-heading"><div><p className="eyebrow">{t.orientation}</p><h1>{t.pharmaciesTitle}</h1><p>{t.pharmaciesLead}</p></div><span className="demo-badge">{t.demoData}</span></div><div className="map-search"><span className="search-icon"><UiIcon name="search" size={19} /></span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.searchPlaceholder} /><span className="search-divider" /><select value={city} onChange={(event) => setCity(event.target.value)}><option>{t.allCities}</option><option>Tétouan</option><option>Martil</option><option>M'diq</option></select><select value={medicine} onChange={(event) => setMedicine(event.target.value)}><option>{t.allMedicines}</option><option>Paracétamol</option><option>Amoxicilline</option><option>Insuline</option><option>Vitamine D</option></select><button className={openOnly ? "filter-toggle selected" : "filter-toggle"} onClick={() => setOpenOnly(!openOnly)}>{t.openNow}</button></div><div className="map-layout"><aside className="pharmacy-results"><div className="results-header"><b>{pharmacies.length} {t.results}</b><span>{t.sortDistance}</span></div>{pharmacies.map((pharmacy) => <button className={selected?.id === pharmacy.id ? "pharmacy-result selected" : "pharmacy-result"} key={pharmacy.id} onClick={() => setSelectedId(pharmacy.id)}><div className="pharmacy-photo"><UiIcon name="pharmacy" size={20} /></div><div className="pharmacy-content"><div className="result-top"><b>{pharmacy.name}</b><span>{pharmacy.distance}</span></div><p>{pharmacy.area}, {pharmacy.city}</p><span className={pharmacy.open ? "open-status" : "closed-status"}>{pharmacy.open ? t.open : t.closed}</span><small>{pharmacy.medicines.slice(0, 2).join(" · ")}</small></div></button>)}{pharmacies.length === 0 && <div className="no-results"><span><UiIcon name="location" size={22} /></span><b>{t.noResultsTitle}</b><p>{t.noResultsText}</p></div>}</aside><PharmacyMap pharmacies={pharmacies} selectedId={selected?.id} onSelect={setSelectedId} openLabel={t.open} closedLabel={t.closed} /><div className="map-visual" aria-hidden="true"><div className="map-grid-lines" /></div></div></section>;
 }
 
 function renderInline(text: string): ReactNode[] {
@@ -1250,14 +1293,14 @@ function AssistantWidget({ open, setOpen, t, extras, message, setMessage, messag
               </div>
             </div>
             <div className="assistant-panel-actions">
-              <button type="button" className="clear-assistant" onClick={clear} aria-label={t.clearConversation} title={t.clearConversation}>⌫</button>
-              <button type="button" className="expand-assistant" onClick={() => setExpanded(!expanded)} aria-label={expanded ? extras.restoreAssistant : extras.expandAssistant} title={expanded ? extras.restoreAssistant : extras.expandAssistant}>{expanded ? "⤡" : "⤢"}</button>
-              <button type="button" className="close-assistant" onClick={() => setOpen(false)} aria-label={extras.closeAssistant} title={extras.closeAssistant}>×</button>
+              <button type="button" className="clear-assistant" onClick={clear} aria-label={t.clearConversation} title={t.clearConversation}><UiIcon name="clear" size={17} /></button>
+              <button type="button" className="expand-assistant" onClick={() => setExpanded(!expanded)} aria-label={expanded ? extras.restoreAssistant : extras.expandAssistant} title={expanded ? extras.restoreAssistant : extras.expandAssistant}><UiIcon name="expand" size={17} /></button>
+              <button type="button" className="close-assistant" onClick={() => setOpen(false)} aria-label={extras.closeAssistant} title={extras.closeAssistant}><UiIcon name="close" size={19} /></button>
             </div>
           </header>
           <div className="assistant-thread" ref={threadRef} aria-live="polite">
             <div className="chat-welcome">
-              <span className="avatar" aria-hidden="true">✦</span>
+              <span className="avatar" aria-hidden="true"><UiIcon name="assistant" size={19} /></span>
               <div><b>{t.assistantGreeting}</b><p>{t.assistantHelp}</p></div>
             </div>
             {messages.length === 0 && (
@@ -1322,11 +1365,11 @@ function AssistantWidget({ open, setOpen, t, extras, message, setMessage, messag
                   )}
                   {!editing && (
                     <div className="message-actions">
-                      <button type="button" className="message-action" onClick={() => { navigator.clipboard?.writeText(entry.text).catch(() => {}); }} aria-label={t.copyMessage} title={t.copyMessage}>⧉</button>
+                       <button type="button" className="message-action" onClick={() => { navigator.clipboard?.writeText(entry.text).catch(() => {}); }} aria-label={t.copyMessage} title={t.copyMessage}><UiIcon name="copy" size={15} /></button>
                       {entry.role === "assistant" && speech && (
-                        <button type="button" className="message-action" disabled={!voice} onClick={() => toggleSpeak(entry)} aria-label={speakTitle} title={speakTitle}>{speakingId === entry.id ? "⏹" : "🔊"}</button>
+                         <button type="button" className="message-action" disabled={!voice} onClick={() => toggleSpeak(entry)} aria-label={speakTitle} title={speakTitle}><UiIcon name={speakingId === entry.id ? "stop" : "volume"} size={15} /></button>
                       )}
-                      {entry.role === "user" && <button type="button" className="message-action" onClick={() => { setEditingId(entry.id); setEditDraft(entry.text); }} aria-label={t.editLabel} title={t.editLabel}>✎</button>}
+                       {entry.role === "user" && <button type="button" className="message-action" onClick={() => { setEditingId(entry.id); setEditDraft(entry.text); }} aria-label={t.editLabel} title={t.editLabel}><UiIcon name="edit" size={15} /></button>}
                     </div>
                   )}
                 </div>
@@ -1350,13 +1393,13 @@ function AssistantWidget({ open, setOpen, t, extras, message, setMessage, messag
             <textarea ref={inputRef} value={message} onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder={t.assistantPlaceholder} rows={1} />
             <div className="chat-footer">
               <span>{t.assistantDisclaimer}</span>
-              <button className="primary" disabled={loading || !message.trim()}>{loading ? "…" : t.send}</button>
+               <button className="primary" disabled={loading || !message.trim()}><span>{loading ? "…" : t.send}</span>{!loading && <UiIcon name="send" size={16} />}</button>
             </div>
           </form>
         </section>
       )}
       <button className={open ? "assistant-fab open" : "assistant-fab"} onClick={() => setOpen(!open)} aria-label={open ? t.assistantTitle : t.help}>
-        <span aria-hidden="true">{open ? "×" : "✦"}</span>
+        <span aria-hidden="true"><UiIcon name={open ? "close" : "assistant"} size={open ? 18 : 19} /></span>
         {!open && <b>{t.help}</b>}
       </button>
     </div>
