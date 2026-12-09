@@ -1,0 +1,196 @@
+### S2 (ms-certification-dm-ia) — Handover End-to-End Flow
+### Start the stack first: `docker compose up --build` (from ms-certification-dm-ia/)
+
+@baseUrl = http://localhost:8082
+
+### 0. Readiness probe
+GET {{baseUrl}}/actuator/health/readiness
+
+### 1. Mint dev JWT for Researcher (u-1042)
+GET {{baseUrl}}/dev/token?uid=u-1042&roles=CHERCHEUR
+
+> {% client.global.set("researcherToken", response.body.token); %}
+
+### 2. Mint dev JWT for Agency Evaluator (agent-1)
+GET {{baseUrl}}/dev/token?uid=agent-1&roles=AGENT_AGENCE
+
+> {% client.global.set("agentToken", response.body.token); %}
+
+### 3. Dev S1 check (M1 WireMock stub)
+GET {{baseUrl}}/dev/s1-check/ai-7f3a21
+Authorization: Bearer {{researcherToken}}
+
+### 4. Open certification dossier for HIGH-risk REGISTERED AI (ai-7f3a21)
+POST {{baseUrl}}/api/v1/certification/dossiers
+Authorization: Bearer {{researcherToken}}
+Content-Type: application/json
+
+{
+  "aiId": "ai-7f3a21",
+  "aiVersion": "1.2.0"
+}
+
+> {% client.global.set("dossierId", response.body.id); %}
+
+### 5. List my dossiers (Groupe A dashboard endpoint)
+GET {{baseUrl}}/api/v1/certification/dossiers/mine?page=0&size=20
+Authorization: Bearer {{researcherToken}}
+
+### 6a. Upload TECHNICAL_DOC
+POST {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/documents?docType=TECHNICAL_DOC
+Authorization: Bearer {{researcherToken}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="tech-doc.pdf"
+Content-Type: application/pdf
+
+< ./samples/tech-doc.pdf
+--boundary--
+
+> {% client.global.set("docId", response.body.id); %}
+
+### 6b. Upload INTERNAL_TEST_RESULTS
+POST {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/documents?docType=INTERNAL_TEST_RESULTS
+Authorization: Bearer {{researcherToken}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="internal-tests.json"
+Content-Type: application/json
+
+< ./samples/internal-tests.json
+--boundary--
+
+### 6c. Upload SECURITY_AUDIT (required for HIGH risk)
+POST {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/documents?docType=SECURITY_AUDIT
+Authorization: Bearer {{researcherToken}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="security-audit.pdf"
+Content-Type: application/pdf
+
+< ./samples/security-audit.pdf
+--boundary--
+
+### 7. List & download document (SHA-256 verified before streaming)
+GET {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/documents
+Authorization: Bearer {{researcherToken}}
+
+###
+GET {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/documents/{{docId}}/content
+Authorization: Bearer {{researcherToken}}
+
+### 8. Submit dossier (DRAFT -> SUBMITTED)
+POST {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/submit
+Authorization: Bearer {{researcherToken}}
+
+### 9. Evaluator queue (?status=SUBMITTED)
+GET {{baseUrl}}/api/v1/certification/dossiers?status=SUBMITTED&page=0&size=20
+Authorization: Bearer {{agentToken}}
+
+### 10. Evaluator claims dossier (SUBMITTED -> UNDER_REVIEW, re-reads M1 from S1)
+POST {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/claim
+Authorization: Bearer {{agentToken}}
+
+### 11. Evaluator requests complement (UNDER_REVIEW -> COMPLEMENT_REQUESTED, round 1)
+POST {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/complements
+Authorization: Bearer {{agentToken}}
+Content-Type: application/json
+
+{
+  "message": "Please clarify the external security audit scope."
+}
+
+### 12. Inspect dossier detail (includes documents, complementRequests, history)
+GET {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}
+Authorization: Bearer {{researcherToken}}
+
+### 13. Researcher re-submits with answer message (COMPLEMENT_REQUESTED -> SUBMITTED)
+POST {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/submit
+Authorization: Bearer {{researcherToken}}
+Content-Type: application/json
+
+{
+  "message": "Updated the security audit scope as requested."
+}
+
+### 14. Evaluator re-claims dossier (SUBMITTED -> UNDER_REVIEW)
+POST {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/claim
+Authorization: Bearer {{agentToken}}
+
+### 15. Evaluator accepts dossier (UNDER_REVIEW -> IN_EVALUATION)
+POST {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/accept
+Authorization: Bearer {{agentToken}}
+
+### 16. Upload sealed test set (metadata only, stored in private s2-sealed-test-sets bucket)
+POST {{baseUrl}}/api/v1/certification/test-sets
+Authorization: Bearer {{agentToken}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="name"
+
+TS-2026-03
+--boundary
+Content-Disposition: form-data; name="description"
+
+Radiology benchmark test set
+--boundary
+Content-Disposition: form-data; name="taskType"
+
+classification
+--boundary
+Content-Disposition: form-data; name="recordCount"
+
+2400
+--boundary
+Content-Disposition: form-data; name="subgroupAttributes"
+
+sex,age,region
+--boundary
+Content-Disposition: form-data; name="file"; filename="sealed-test-set.csv"
+Content-Type: text/csv
+
+< ./samples/sealed-test-set.csv
+--boundary--
+
+> {% client.global.set("testSetId", response.body.id); %}
+
+### 17. List sealed test sets (metadata only)
+GET {{baseUrl}}/api/v1/certification/test-sets
+Authorization: Bearer {{agentToken}}
+
+### 18. Retire sealed test set
+POST {{baseUrl}}/api/v1/certification/test-sets/{{testSetId}}/retire
+Authorization: Bearer {{agentToken}}
+
+### --- Optional negative / edge checks ---
+
+### Unregistered AI -> 422 AI_NOT_REGISTERED
+POST {{baseUrl}}/api/v1/certification/dossiers
+Authorization: Bearer {{researcherToken}}
+Content-Type: application/json
+
+{
+  "aiId": "ai-draft01"
+}
+
+### Another owner's AI -> 403 FORBIDDEN
+POST {{baseUrl}}/api/v1/certification/dossiers
+Authorization: Bearer {{researcherToken}}
+Content-Type: application/json
+
+{
+  "aiId": "ai-other01"
+}
+
+### S1 down -> 503 S1_UNAVAILABLE
+POST {{baseUrl}}/api/v1/certification/dossiers
+Authorization: Bearer {{researcherToken}}
+Content-Type: application/json
+
+{
+  "aiId": "ai-down"
+}

@@ -60,7 +60,7 @@ class GatewayRoutingSecurityIntegrationTest {
     @org.springframework.boot.test.web.server.LocalServerPort
     private int port;
 
-    record Recorded(String method, String path, String authorization, String forwardedHost, String body) {
+    record Recorded(String method, String path, String authorization, String citizenToken, String forwardedHost, String body) {
     }
 
     @DynamicPropertySource
@@ -267,7 +267,8 @@ class GatewayRoutingSecurityIntegrationTest {
     }
 
     @Test
-    void citizenSubscriptionManagementKeepsTheCitizenToken() {        String citizenToken = "browser-" + UUID.randomUUID();
+    void citizenSubscriptionManagementKeepsTheCitizenToken() {
+        String citizenToken = "browser-" + UUID.randomUUID();
 
         webTestClient.get().uri("/api/v1/citizen/subscriptions")
                 .header("X-Citizen-Token", citizenToken)

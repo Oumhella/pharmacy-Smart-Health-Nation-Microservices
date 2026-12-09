@@ -1,0 +1,13 @@
+# Tests : base H2 en mémoire (Docker non requis), pas d'Eureka. Testcontainers PostgreSQL viendra avec T31/T32.
+spring:
+  datasource:
+    url: jdbc:h2:mem:macert;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+eureka:
+  client:
+    enabled: false
+macert:
+  metier:
+    taches-planifiees: false                 # les tests appellent les tâches directement
+    dossier-pieces-jointes: target/test-pieces-jointes

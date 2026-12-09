@@ -1,4 +1,4 @@
-# api-gateway + its Redis (rate limiting), as deployed on the Proxmox host 192.168.1.10.
+# api-gateway + its Redis (rate limiting), as deployed on the control-plane LXC 172.16.1.242.
 #   cp .env.example .env    # then adjust the values
 #   docker compose up -d --build
 # See DEPLOYMENT.md. Start order on the platform: service-registry -> ms-identite-ins -> api-gateway.
@@ -44,7 +44,7 @@ services:
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       # Registry shared with the business services. On the classroom network,
-      # EUREKA_URL in .env points at the registry host (192.168.1.10:8761).
+      # EUREKA_URL in .env points at the registry host (172.16.1.241:8761).
       EUREKA_URL: ${EUREKA_URL:-http://host.docker.internal:8761/eureka/}
     # Reach host-published ports advertised by services registered with a
     # host.docker.internal hostname (single-host development).

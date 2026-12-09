@@ -1,0 +1,6 @@
+target/
+.env
+*.md
+.mvn/
+mvnw
+mvnw.cmd

@@ -266,7 +266,7 @@ spring:
               predicates:
                 - Path=/api/v1/entrepot/**
             - id: ms-recherche
-              uri: lb://ms-recherche
+              uri: ${RECHERCHE_SERVICE_URI:lb://ms-recherche}   # direct http://<host>:8007 if it runs without Eureka
               predicates:
                 - Path=/api/v1/recherche/**
             - id: ms-ia-complications

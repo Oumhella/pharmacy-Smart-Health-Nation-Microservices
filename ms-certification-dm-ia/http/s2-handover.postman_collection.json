@@ -1,0 +1,981 @@
+{
+  "info": {
+    "_postman_id": "a7b4f512-6c2d-4c88-9b30-202612050001",
+    "name": "S2 - ms-certification-dm-ia (Full End-to-End)",
+    "description": "Full Postman collection covering dev auth, dossier lifecycle, documents, review flow, sealed test sets, manual & automated evaluation (Option A & B), committee decisions, public registry, M2 incidents, suspension & S3 outbox, re-certification, indicators, supervision /stats, and security/negative checks.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8082" },
+    { "key": "researcherToken", "value": "" },
+    { "key": "agentToken", "value": "" },
+    { "key": "committeeToken", "value": "" },
+    { "key": "s3Token", "value": "" },
+    { "key": "hubToken", "value": "" },
+    { "key": "dossierId", "value": "" },
+    { "key": "docId", "value": "" },
+    { "key": "testSetId", "value": "" },
+    { "key": "evaluationId", "value": "" },
+    { "key": "certificateNumber", "value": "" },
+    { "key": "caseId", "value": "" },
+    { "key": "autoEvaluationId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "0. Setup & Dev Auth",
+      "item": [
+        {
+          "name": "Readiness Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/actuator/health/readiness"
+          }
+        },
+        {
+          "name": "Mint Researcher Token (u-1042)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('researcherToken', pm.response.json().token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/token?uid=u-1042&roles=CHERCHEUR"
+          }
+        },
+        {
+          "name": "Mint Evaluator Token (agent-1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('agentToken', pm.response.json().token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/token?uid=agent-1&roles=AGENT_AGENCE"
+          }
+        },
+        {
+          "name": "Mint Committee Token (comite-1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('committeeToken', pm.response.json().token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/token?uid=comite-1&roles=MEMBRE_COMITE_CERT"
+          }
+        },
+        {
+          "name": "Mint S3 Service Token (ms-macert-soc)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('s3Token', pm.response.json().token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/service-token?sub=ms-macert-soc"
+          }
+        },
+        {
+          "name": "Mint Hub Service Token (ms-entrepot-omop, stats.read)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('hubToken', pm.response.json().token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/service-token?sub=ms-entrepot-omop&scope=stats.read"
+          }
+        },
+        {
+          "name": "Dev S1 Check (ai-7f3a21)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" }
+            ],
+            "url": "{{baseUrl}}/dev/s1-check/ai-7f3a21"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Dossier & Documents (Researcher)",
+      "item": [
+        {
+          "name": "Open Dossier (ai-7f3a21, HIGH risk)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('dossierId', pm.response.json().id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"aiId\": \"ai-7f3a21\",\n  \"aiVersion\": \"1.2.0\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/certification/dossiers"
+          }
+        },
+        {
+          "name": "List My Dossiers",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/mine?page=0&size=20"
+          }
+        },
+        {
+          "name": "Upload TECHNICAL_DOC (attach http/samples/tech-doc.pdf)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) { pm.collectionVariables.set('docId', pm.response.json().id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "docType", "value": "TECHNICAL_DOC", "type": "text" },
+                { "key": "file", "type": "file", "src": "http/samples/tech-doc.pdf" }
+              ]
+            },
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/documents"
+          }
+        },
+        {
+          "name": "Upload INTERNAL_TEST_RESULTS (attach http/samples/internal-tests.json)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "docType", "value": "INTERNAL_TEST_RESULTS", "type": "text" },
+                { "key": "file", "type": "file", "src": "http/samples/internal-tests.json" }
+              ]
+            },
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/documents"
+          }
+        },
+        {
+          "name": "Upload SECURITY_AUDIT (attach http/samples/security-audit.pdf)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "docType", "value": "SECURITY_AUDIT", "type": "text" },
+                { "key": "file", "type": "file", "src": "http/samples/security-audit.pdf" }
+              ]
+            },
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/documents"
+          }
+        },
+        {
+          "name": "List Dossier Documents",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/documents"
+          }
+        },
+        {
+          "name": "Download Document Content",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/documents/{{docId}}/content"
+          }
+        },
+        {
+          "name": "Submit Dossier (DRAFT -> SUBMITTED)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/submit"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Review Flow (Evaluator + Researcher)",
+      "item": [
+        {
+          "name": "List Submitted Dossiers (Staff Queue)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/dossiers?status=SUBMITTED&page=0&size=20"
+          }
+        },
+        {
+          "name": "Claim Dossier (SUBMITTED -> UNDER_REVIEW, M1 re-read)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/claim"
+          }
+        },
+        {
+          "name": "Request Complement (UNDER_REVIEW -> COMPLEMENT_REQUESTED)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Please clarify the external security audit scope.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/complements"
+          }
+        },
+        {
+          "name": "Get Dossier Detail (Documents + Complements + History)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}"
+          }
+        },
+        {
+          "name": "Re-Submit Answering Complement (COMPLEMENT_REQUESTED -> SUBMITTED)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Updated the security audit scope as requested.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/submit"
+          }
+        },
+        {
+          "name": "Re-Claim Dossier (SUBMITTED -> UNDER_REVIEW)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/claim"
+          }
+        },
+        {
+          "name": "Accept Dossier (UNDER_REVIEW -> IN_EVALUATION)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/accept"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Sealed Test Sets (Evaluator, Metadata Only)",
+      "item": [
+        {
+          "name": "Upload Sealed Test Set (attach http/samples/sealed-test-set.csv)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) { pm.collectionVariables.set('testSetId', pm.response.json().id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "name", "value": "TS-2026-03", "type": "text" },
+                { "key": "description", "value": "Radiology benchmark test set", "type": "text" },
+                { "key": "taskType", "value": "binary-classification", "type": "text" },
+                { "key": "recordCount", "value": "3", "type": "text" },
+                { "key": "subgroupAttributes", "value": "sex,age,region", "type": "text" },
+                { "key": "file", "type": "file", "src": "http/samples/sealed-test-set.csv" }
+              ]
+            },
+            "url": "{{baseUrl}}/api/v1/certification/test-sets"
+          }
+        },
+        {
+          "name": "List Sealed Test Sets",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/test-sets"
+          }
+        },
+        {
+          "name": "Retire Sealed Test Set",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/test-sets/{{testSetId}}/retire"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Evaluation Option A & Committee Decision",
+      "item": [
+        {
+          "name": "Upload Active Test Set (TS-2026-04, attach http/samples/sealed-test-set.csv)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) { pm.collectionVariables.set('testSetId', pm.response.json().id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "name", "value": "TS-2026-04", "type": "text" },
+                { "key": "description", "value": "Active evaluation test set", "type": "text" },
+                { "key": "taskType", "value": "binary-classification", "type": "text" },
+                { "key": "recordCount", "value": "3", "type": "text" },
+                { "key": "subgroupAttributes", "value": "sex,age,region", "type": "text" },
+                { "key": "file", "type": "file", "src": "http/samples/sealed-test-set.csv" }
+              ]
+            },
+            "url": "{{baseUrl}}/api/v1/certification/test-sets"
+          }
+        },
+        {
+          "name": "Create MANUAL Evaluation (201 PLANNED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('evaluationId', pm.response.json().id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"MANUAL\",\n  \"testSetId\": \"{{testSetId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/evaluations"
+          }
+        },
+        {
+          "name": "Enter Manual Results (COMPLETED + Threshold Indicators)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metrics\": { \"accuracy\": 0.93, \"sensitivity\": 0.92, \"specificity\": 0.94, \"f1\": 0.92 },\n  \"bias\": { \"attribute\": \"sex\", \"groups\": { \"F\": { \"sensitivity\": 0.91 }, \"M\": { \"sensitivity\": 0.93 } }, \"maxGap\": 0.02 },\n  \"robustness\": { \"perturbation\": \"gaussian_noise\", \"accuracy\": 0.88, \"drop\": 0.05 },\n  \"notes\": \"Run on test set TS-2026-04.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/certification/evaluations/{{evaluationId}}/results"
+          }
+        },
+        {
+          "name": "Finalize Evaluation (IN_EVALUATION -> EVALUATED)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/evaluations/{{evaluationId}}/finalize"
+          }
+        },
+        {
+          "name": "Get Evaluation Report (Committee)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{committeeToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/evaluations/{{evaluationId}}/report"
+          }
+        },
+        {
+          "name": "List Evaluated Dossiers (Committee Queue)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{committeeToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/dossiers?status=EVALUATED"
+          }
+        },
+        {
+          "name": "Committee Decision CERTIFIED",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('certificateNumber', pm.response.json().certificateNumber);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{committeeToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"outcome\": \"CERTIFIED\",\n  \"justification\": \"Meets HIGH thresholds; bias gap within limits.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/decision"
+          }
+        },
+        {
+          "name": "Public Registry Search (No Token)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/certification/public/registry?q=RadioAssist"
+          }
+        },
+        {
+          "name": "Public Registry Detail (No Token)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/certification/public/registry/ai-7f3a21"
+          }
+        },
+        {
+          "name": "Decision History (Researcher)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/decisions"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. M2 Incident, Suspension & S3 Outbox",
+      "item": [
+        {
+          "name": "M2 Notify Serious Incident (S3 -> S2, 202)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{s3Token}}" },
+              { "key": "Idempotency-Key", "value": "INC-2026-0590" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"incident_id\": \"INC-2026-0590\",\n  \"ia_id\": \"ai-7f3a21\",\n  \"certificat_id\": \"{{certificateNumber}}\",\n  \"classe_risque\": \"ELEVE\",\n  \"gravite\": \"GRAVE\",\n  \"etablissement_id\": \"CHU_TETOUAN\",\n  \"date_qualification\": \"2026-12-03T10:40:00Z\",\n  \"resume\": \"3 tumeurs confirmées non détectées au CHU de Tétouan\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/certification/incidents"
+          }
+        },
+        {
+          "name": "M2 Replay Same Incident (Idempotency Check)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{s3Token}}" },
+              { "key": "Idempotency-Key", "value": "INC-2026-0590" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"incident_id\": \"INC-2026-0590\",\n  \"ia_id\": \"ai-7f3a21\",\n  \"certificat_id\": \"{{certificateNumber}}\",\n  \"classe_risque\": \"ELEVE\",\n  \"gravite\": \"GRAVE\",\n  \"etablissement_id\": \"CHU_TETOUAN\",\n  \"date_qualification\": \"2026-12-03T10:40:00Z\",\n  \"resume\": \"3 tumeurs confirmées non détectées au CHU de Tétouan\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/certification/incidents"
+          }
+        },
+        {
+          "name": "List Open Suspension Cases (Committee)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const content = pm.response.json().content;",
+                  "if (content && content.length > 0) { pm.collectionVariables.set('caseId', content[0].id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{committeeToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/suspension-cases?status=OPEN"
+          }
+        },
+        {
+          "name": "Get Suspension Case Detail (Incident + S3 Outbox)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{committeeToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/suspension-cases/{{caseId}}"
+          }
+        },
+        {
+          "name": "Resolve Suspension Case CONFIRMED (Committee)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{committeeToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"outcome\": \"CONFIRMED\",\n  \"justification\": \"Défaut de détection confirmé ; nouvelle évaluation exigée.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/certification/suspension-cases/{{caseId}}/resolution"
+          }
+        },
+        {
+          "name": "Public Registry Shows SUSPENDED",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/certification/public/registry/ai-7f3a21"
+          }
+        },
+        {
+          "name": "Manual Re-certification (202 IN_EVALUATION)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/registry/ai-7f3a21/recertification"
+          }
+        },
+        {
+          "name": "Retry Failed S3 Deliveries",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/suspension-cases/{{caseId}}/s3-deliveries/retry"
+          }
+        },
+        {
+          "name": "WireMock S3 Received Requests",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8081/__admin/requests?limit=10"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Indicators & Supervision Stats",
+      "item": [
+        {
+          "name": "Agency Indicators (GET /indicators)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/indicators"
+          }
+        },
+        {
+          "name": "Supervision Stats (GET /stats, scope stats.read)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hubToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/stats"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Option B (Automated Evaluation on ai-low01)",
+      "item": [
+        {
+          "name": "Open Dossier (ai-low01, LOW risk)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('dossierId', pm.response.json().id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"aiId\": \"ai-low01\",\n  \"aiVersion\": \"2.0.1\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/certification/dossiers"
+          }
+        },
+        {
+          "name": "Upload TECHNICAL_DOC (attach http/samples/tech-doc.pdf)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "docType", "value": "TECHNICAL_DOC", "type": "text" },
+                { "key": "file", "type": "file", "src": "http/samples/tech-doc.pdf" }
+              ]
+            },
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/documents"
+          }
+        },
+        {
+          "name": "Upload INTERNAL_TEST_RESULTS (attach http/samples/internal-tests.json)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "docType", "value": "INTERNAL_TEST_RESULTS", "type": "text" },
+                { "key": "file", "type": "file", "src": "http/samples/internal-tests.json" }
+              ]
+            },
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/documents"
+          }
+        },
+        {
+          "name": "Submit Dossier (ai-low01)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/submit"
+          }
+        },
+        {
+          "name": "Claim Dossier (ai-low01)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/claim"
+          }
+        },
+        {
+          "name": "Accept Dossier (ai-low01 -> IN_EVALUATION)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/accept"
+          }
+        },
+        {
+          "name": "Register Prediction Endpoint (WireMock Stub)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"http://ai-grc-stub:8080/predict/always-positive\",\n  \"apiKey\": \"demo-key\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/prediction-endpoint"
+          }
+        },
+        {
+          "name": "Create AUTOMATED Evaluation (202 RUNNING)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 202', () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set('autoEvaluationId', pm.response.json().id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"AUTOMATED\",\n  \"testSetId\": \"{{testSetId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/evaluations"
+          }
+        },
+        {
+          "name": "Get Automated Evaluation Status & Metrics",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/evaluations/{{autoEvaluationId}}"
+          }
+        },
+        {
+          "name": "Retry Failed Automated Evaluation",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/evaluations/{{autoEvaluationId}}/retry"
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Negative & Security Checks",
+      "item": [
+        {
+          "name": "M2 With User Token -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+              { "key": "Idempotency-Key", "value": "INC-X" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"incident_id\": \"INC-X\",\n  \"ia_id\": \"ai-7f3a21\",\n  \"gravite\": \"GRAVE\",\n  \"date_qualification\": \"2026-12-03T10:40:00Z\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/certification/incidents"
+          }
+        },
+        {
+          "name": "Stats Without stats.read Scope -> 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{s3Token}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/stats"
+          }
+        },
+        {
+          "name": "SSRF Guard Internal Metadata URL -> 422",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://169.254.169.254/latest/meta-data\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/prediction-endpoint"
+          }
+        },
+        {
+          "name": "Sealed Test Set Content -> 404",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/certification/test-sets/{{testSetId}}/content"
+          }
+        },
+        {
+          "name": "S1 Gate Unregistered AI (ai-draft01) -> 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"aiId\": \"ai-draft01\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/certification/dossiers"
+          }
+        },
+        {
+          "name": "S1 Other Owner AI (ai-other01) -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"aiId\": \"ai-other01\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/certification/dossiers"
+          }
+        },
+        {
+          "name": "S1 Down (ai-down) -> 503",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{researcherToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"aiId\": \"ai-down\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/certification/dossiers"
+          }
+        }
+      ]
+    }
+  ]
+}

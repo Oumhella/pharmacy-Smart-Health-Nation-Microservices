@@ -41,21 +41,21 @@ Single entry point of the Smart Health Nation platform. It's a **reactive** Spri
 
 | Route | Service (`lb://`) | Group | Proxmox IP | Port |
 |---|---|---|---|---|
-| `/api/v1/ins/**` | `ms-identite-ins` (route `identity-api`) | G1 | `192.168.1.11` | `8001` |
-| `/api/v1/fse/**` | `ms-facturation-amo` | G1 | `192.168.1.11` | `8002` |
-| `/api/v1/fraude/**` | `ms-ia-fraude` | G1 | `192.168.1.11` | `8003` |
-| `/api/v1/sentinel/**` | `ms-pharmacy-sentinel` | G2 | `192.168.1.12` | `8004` |
-| `/api/v1/citizen/**` | `ms-citizen-multilingual` | G2 | `192.168.1.12` | `8005` |
-| `/api/v1/entrepot/**` | `ms-entrepot-omop` | G3 | `192.168.1.13` | `8006` |
-| `/api/v1/recherche/**` | `ms-recherche` | G3 | `192.168.1.13` | `8007` |
-| `/api/v1/complications/**` | `ms-ia-complications` | G3 | `192.168.1.13` | `8008` |
-| `/api/v1/ai-grc/**` | `ms-ai-grc` | G4 | `192.168.1.14` | `8009` |
-| `/api/v1/certification/**` | `ms-certification-dm-ia` | G4 | `192.168.1.14` | `8010` |
-| `/api/v1/macert/**` | `ms-macert-soc` | G4 | `192.168.1.14` | `8011` |
-| `/fhir/v1/mdp/**` | `ms-mdp-clinique` | G4 | `192.168.1.14` | `8012` |
-| `/fhir/v1/exchange/**` | `ms-health-data-exchange` | G5 | `192.168.1.15` | `8013` |
-| `/api/v1/discharge/**` | `ms-hospital-discharge` | G5 | `192.168.1.15` | `8014` |
-| `/api/v1/scribe/**` | `ms-medical-scribe` | G5 | `192.168.1.15` | `8015` |
+| `/api/v1/ins/**` | `ms-identite-ins` (route `identity-api`) | G1 | `172.16.1.243` | `8001` |
+| `/api/v1/fse/**` | `ms-facturation-amo` | G1 | `172.16.1.221` | `8002` |
+| `/api/v1/fraude/**` | `ms-ia-fraude` | G1 | `172.16.1.221` | `8003` |
+| `/api/v1/sentinel/**` | `ms-pharmacy-sentinel` | G2 | `172.16.1.222` | `8004` |
+| `/api/v1/citizen/**` | `ms-citizen-multilingual` | G2 | `172.16.1.222` | `8005` |
+| `/api/v1/entrepot/**` | `ms-entrepot-omop` | G3 | `172.16.1.223` | `8006` |
+| `/api/v1/recherche/**` | `ms-recherche` | G3 | `172.16.1.223` | `8007` |
+| `/api/v1/complications/**` | `ms-ia-complications` | G3 | `172.16.1.223` | `8008` |
+| `/api/v1/ai-grc/**` | `ms-ai-grc` | G4 | `172.16.1.224` | `8009` |
+| `/api/v1/certification/**` | `ms-certification-dm-ia` | G4 | `172.16.1.224` | `8010` |
+| `/api/v1/macert/**` | `ms-macert-soc` | G4 | `172.16.1.224` | `8011` |
+| `/fhir/v1/mdp/**` | `ms-mdp-clinique` | G4 | `172.16.1.224` | `8012` |
+| `/fhir/v1/exchange/**` | `ms-health-data-exchange` | G5 | `172.16.1.225` | `8013` |
+| `/api/v1/discharge/**` | `ms-hospital-discharge` | G5 | `172.16.1.225` | `8014` |
+| `/api/v1/scribe/**` | `ms-medical-scribe` | G5 | `172.16.1.225` | `8015` |
 
 The gateway finds targets through Eureka, so the IPs and ports above are where each service runs, not gateway settings. To be reachable, a service must:
 - register in Eureka under exactly the service name above (any framework; see the service-registry README)

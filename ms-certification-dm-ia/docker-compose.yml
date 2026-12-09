@@ -1,0 +1,66 @@
+services:
+  certification-dm-ia-postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: certification_dm_ia
+      POSTGRES_USER: certification_dm_ia_app
+      POSTGRES_PASSWORD: change-me
+    volumes: [ certification-dm-ia-pgdata:/var/lib/postgresql/data ]
+    ports: [ "5433:5432" ]        # 5433 on the host: 5432 is often taken by a local PostgreSQL
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U certification_dm_ia_app -d certification_dm_ia"]
+      interval: 5s
+      retries: 10
+
+  certification-dm-ia-minio:
+    image: scnd/minio-mirror:RELEASE.2025-09-07T16-13-09Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: change-me-too
+    volumes: [ certification-dm-ia-miniodata:/data ]
+    ports: [ "9000:9000", "9001:9001" ]
+
+  # WireMock stubs for the neighbours of S2 (mappings in ./wiremock/mappings):
+  #   s1.json    S1 ms-ai-grc       GET  /api/v1/ai-grc/ai-systems/{aiId}            (M1)
+  #   s3.json    S3 ms-macert-soc   POST /api/v1/macert/incidents/{n}/decisions-s2   (decisions sent back to S3)
+  #   token.json G1 ms-identite-ins POST /oauth2/token                               (S2's client_credentials token)
+  ai-grc-stub:
+    image: wiremock/wiremock:3.9.1
+    volumes: [ ./wiremock:/home/wiremock ]
+    ports: [ "8081:8080" ]        # inspect received requests: GET :8081/__admin/requests
+
+  certification-dm-ia-service:
+    build: .
+    depends_on:
+      certification-dm-ia-postgres: { condition: service_healthy }
+      certification-dm-ia-minio: { condition: service_started }
+      ai-grc-stub: { condition: service_started }
+    environment:
+      DB_URL: jdbc:postgresql://certification-dm-ia-postgres:5432/certification_dm_ia
+      DB_USER: certification_dm_ia_app
+      DB_PASSWORD: change-me
+      MINIO_ENDPOINT: http://certification-dm-ia-minio:9000
+      MINIO_ACCESS_KEY: minio
+      MINIO_SECRET_KEY: change-me-too
+      S1_BASE_URL: http://ai-grc-stub:8080
+      S3_BASE_URL: http://ai-grc-stub:8080
+      IDENTITY_TOKEN_URI: http://ai-grc-stub:8080/oauth2/token
+      S2_CLIENT_SECRET: dev-secret
+      SPRING_PROFILES_ACTIVE: dev
+      JWKS_URI: http://localhost:8010/dev/jwks.json     # S2 serves its own dev JWKS (profile dev only)
+      EUREKA_ENABLED: "false"                           # no registry in this local stack
+      # Option B (demo): base64 AES-256 key for the researchers' API keys, and hosts allowed over http
+      S2_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      PREDICTION_ALLOWED_HOSTS: ai-grc-stub
+      OUTBOX_DISPATCH_DELAY_MS: "10000"
+    ports: [ "8082:8010" ]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8010/actuator/health/readiness"]
+      interval: 10s
+      retries: 10
+      start_period: 40s
+
+volumes:
+  certification-dm-ia-pgdata: {}
+  certification-dm-ia-miniodata: {}

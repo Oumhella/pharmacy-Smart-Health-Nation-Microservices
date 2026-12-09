@@ -23,15 +23,28 @@ The root `docker-compose.yml` and `.env.example` (the whole platform on one mach
    - 🔒 **Secret**: never commit it, never paste it in a chat or a report.
 3. Variables that are not in `.env.example` are listed at the end of each page ("Advanced"). Leave them out of `.env` unless you have the reason given there.
 
-## 2. Example host layout
+## 2. Host layout (shared deployment plan)
 
-The templates assume this layout. Replace the IPs with your own (for example your Proxmox LXC containers):
+The templates use the addresses of the shared deployment plan (subnet `172.16.1.0/24`). The control plane runs on node `Control` (`172.16.1.231`), one LXC per service, static IPs:
 
-| Host (example IP) | Runs | Ports open to the LAN |
+| LXC (static IP) | Runs | Ports open to the LAN |
 |---|---|---|
-| `192.168.1.10` | service-registry, api-gateway (+ its Redis) | 8761 (internal network only), 8080 |
-| `192.168.1.11` | ms-identite-ins (+ its MySQL), ms-facturation-amo, ms-ia-fraude | 8001, 8002, 8003 |
-| `192.168.1.13` | ms-entrepot-omop | 8006 |
+| `172.16.1.241` | service-registry | 8761 (internal network only) |
+| `172.16.1.242` | api-gateway (+ its Redis, not published) | 8080 |
+| `172.16.1.243` | ms-identite-ins (+ its MySQL, not published) | 8001 |
+| `172.16.1.244` | Kafka broker | 9092 |
+
+Each group runs its services in one LXC on its own node:
+
+| Group | LXC (static IP) | Services used by these templates |
+|---|---|---|
+| G1 | `172.16.1.221` | ms-facturation-amo (8002), ms-ia-fraude (8003), g1-portal-ui (5173), space-selector-ui (5174) |
+| G2 | `172.16.1.222` | Pharmacy Sentinel frontend (5173) |
+| G3 | `172.16.1.223` | ms-entrepot-omop (8006), ms-recherche (8007), supervision-dashboard (5175) |
+| G4 | `172.16.1.224` | ms-macert-soc (8011) and its frontend (5176) |
+| G5 | `172.16.1.225` | ms-health-data-exchange portal (8013) |
+
+If an address changes, `scripts/setup-env.sh --registry-ip/--gateway-ip/--identity-ip` rewrites the control-plane ones; fix a group's address directly in the three `.env` files.
 
 Browsers only talk to the gateway (`:8080`) and to the frontends. Port 8761 has no authentication: keep it off the public network.
 
@@ -69,25 +82,38 @@ Most deployment failures come from these. Check every row once all three `.env` 
 | Duration | number + unit: `ms`, `s`, `m`, `h`, `d` (a bare number means milliseconds) | `500ms`, `30s`, `15m`, `8h` |
 | Boolean | `true` or `false` (lower case) | `true` |
 | List | comma-separated; spaces around commas are ignored | `http://a:5173,http://b:5174` |
-| URL | full, with `http://` and the port | `http://192.168.1.10:8080` |
-| Regex | Java regex, between single quotes in `.env` so the backslashes stay | `'192\.168\.1\.\d{1,3}'` |
+| URL | full, with `http://` and the port | `http://172.16.1.242:8080` |
+| Regex | Java regex, between single quotes in `.env` so the backslashes stay | `'172\.16\.1\.\d{1,3}'` |
 
 In `.env`, write `KEY=value` with no spaces around `=` and no quotes, except for the regex above. A line starting with `#` is a comment.
 
 ## 6. Start order and checks
 
-1. **service-registry.** `docker compose up -d --build`, then open `http://<registry host>:8761/`: the dashboard shows.
-2. **ms-identite-ins.** Prepare the keystore first (`ms-identite-ins/DEPLOYMENT.md`), then `docker compose up -d --build`.
+On the control plane, each LXC clones the repository and runs **its** service from `deploy-compose.control.yml` (repository root), with `scripts/control-plane.sh` (it passes the service's own `.env` to compose):
+
+| LXC | Once | Start | Logs |
+|---|---|---|---|
+| `172.16.1.241` | `scripts/setup-env.sh` | `scripts/control-plane.sh registry` | `scripts/control-plane.sh registry logs -f` |
+| `172.16.1.243` | `scripts/setup-env.sh` (also creates the keystore) | `scripts/control-plane.sh identity` | `… identity logs -f ms-identite-ins` |
+| `172.16.1.242` | `scripts/setup-env.sh` | `scripts/control-plane.sh gateway` | `… gateway logs -f api-gateway` |
+| `172.16.1.244` | | `scripts/control-plane.sh kafka`, then `scripts/create-kafka-topics.sh` | `… kafka logs -f` |
+
+Each LXC runs `setup-env.sh` itself: no secret has to be copied between LXCs (the identity secrets and keystore are only used on `.243`, the gateway only needs its own Redis password, the registry has none). Then check, in this order:
+
+1. **service-registry.** Open `http://172.16.1.241:8761/`: the dashboard shows.
+2. **ms-identite-ins.** Started after the registry (the keystore is created by `setup-env.sh`).
    - `docker logs ms-identite-ins` shows `Started` and one `Seeded OAuth2 client` (or `already registered`) line per client.
    - `MS-IDENTITE-INS` appears in the Eureka dashboard with the identity host's IP.
-3. **api-gateway.** `docker compose up -d --build`, then:
+3. **api-gateway.** Started after the identity service, then:
    - `curl http://<gateway host>:8080/.well-known/openid-configuration` answers 200, and its `"issuer"` is exactly `IDENTITY_ISSUER`;
    - `curl http://<gateway host>:8080/actuator/health` answers `{"status":"UP"}`.
 4. **From a browser on another machine of the LAN:** open a frontend, log in with a CIN, then log out.
    - A 403 on the login form means the frontend or gateway origin is missing from `CORS_ALLOWED_ORIGINS`.
    - Landing on `<identity host>:8001` means `GATEWAY_TRUSTED_PROXIES` is wrong.
 
-After restarting ms-identite-ins, the gateway can answer 503 for up to about a minute, until the registry has its new address (finding F3). Wait before testing again.
+5. **Kafka.** `scripts/create-kafka-topics.sh` lists the 3 topics of the plan and their `.dlq` (3 partitions, replication factor 1).
+
+After starting or restarting ms-identite-ins, the gateway can answer 503 for up to about a minute, until the registry has its new address (finding F3). Wait before testing again.
 
 ## 7. Final checklist
 

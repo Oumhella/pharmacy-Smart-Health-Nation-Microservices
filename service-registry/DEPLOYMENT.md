@@ -4,10 +4,10 @@ Eureka registry of the platform. Every service registers here at startup and the
 
 | | |
 |---|---|
-| Proxmox host | `192.168.1.10` (shared with the api-gateway) |
+| Host | LXC `172.16.1.241` on node Control (control plane; the gateway is on `172.16.1.242`) |
 | Container | `service-registry`, port **8761** |
 | Depends on | nothing |
-| Used by | ms-identite-ins, api-gateway, and every business service (`EUREKA_URL=http://192.168.1.10:8761/eureka/`) |
+| Used by | ms-identite-ins, api-gateway, and every business service (`EUREKA_URL=http://172.16.1.241:8761/eureka/`) |
 | Data | none (the registry is rebuilt from heartbeats after a restart) |
 
 Platform start order: **service-registry** → ms-identite-ins → api-gateway → business services.
@@ -22,8 +22,8 @@ Use a VM or an LXC container running Debian 12 / Ubuntu 22.04+ with **512 MB RAM
    curl -fsSL https://get.docker.com | sh
    docker compose version
    ```
-3. Give the host its static IP `192.168.1.10` (Proxmox network settings or `/etc/network/interfaces`).
-4. **Firewall:** port 8761 must be reachable from the other platform hosts (`192.168.1.11` to `192.168.1.15`), but should not be exposed beyond the internal network: the registry has no authentication.
+3. Give the host its static IP `172.16.1.241` (Proxmox network settings or `/etc/network/interfaces`).
+4. **Firewall:** port 8761 must be reachable from the other platform hosts (control plane `172.16.1.242`–`.244` and the group LXCs `172.16.1.221`–`.225`), but should not be exposed beyond the internal network: the registry has no authentication.
 5. Get the code:
    ```bash
    git clone https://github.com/alaaaa-ae/Smart-Health-Nation-Microservices.git
@@ -40,10 +40,10 @@ Every value is optional; the defaults of `application.yml` apply otherwise.
 
 | Variable | Deployment value | Why |
 |---|---|---|
-| `EUREKA_INSTANCE_HOSTNAME` | `192.168.1.10` | Address shown on the dashboard and used in the default peer URL. |
+| `EUREKA_INSTANCE_HOSTNAME` | `172.16.1.241` | Address shown on the dashboard and used in the default peer URL. |
 | `EUREKA_SELF_PRESERVATION` | `true` | A short network outage must not empty the registry. |
-| `EUREKA_DASHBOARD_ENABLED` | `true` | Dashboard at `http://192.168.1.10:8761/`. |
-| `EUREKA_PEER_URLS` | *(unset)* | Only for two registries, e.g. `http://192.168.1.10:8761/eureka/,http://<other>:8761/eureka/`. |
+| `EUREKA_DASHBOARD_ENABLED` | `true` | Dashboard at `http://172.16.1.241:8761/`. |
+| `EUREKA_PEER_URLS` | *(unset)* | Only for two registries, e.g. `http://172.16.1.241:8761/eureka/,http://<other>:8761/eureka/`. |
 | `JAVA_OPTS` | `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError` | JVM memory share of the container; stop on out-of-memory so Docker restarts it. |
 | `IMAGE_TAG` | `latest` | Tag of the built image (use a date or commit to keep the previous one for rollback). |
 
@@ -62,11 +62,11 @@ The Maven build runs inside Docker (first build: a few minutes, it downloads the
 
 ```bash
 docker compose ps                                     # STATUS: healthy
-curl -s http://192.168.1.10:8761/actuator/health      # {"status":"UP",...}
-curl -s -H "Accept: application/json" http://192.168.1.10:8761/eureka/apps
+curl -s http://172.16.1.241:8761/actuator/health      # {"status":"UP",...}
+curl -s -H "Accept: application/json" http://172.16.1.241:8761/eureka/apps
 ```
 
-Open `http://192.168.1.10:8761/` in a browser. Once the other services run, **MS-IDENTITE-INS** and **API-GATEWAY** appear under "Instances currently registered", with their Proxmox IPs (`192.168.1.11:8001`, `192.168.1.10:8080`). A container IP such as `172.18.0.3` means that service's `EUREKA_INSTANCE_IP_ADDRESS` is missing.
+Open `http://172.16.1.241:8761/` in a browser. Once the other services run, **MS-IDENTITE-INS** and **API-GATEWAY** appear under "Instances currently registered", with their Proxmox IPs (`172.16.1.243:8001`, `172.16.1.242:8080`). A container IP such as `172.18.0.3` means that service's `EUREKA_INSTANCE_IP_ADDRESS` is missing.
 
 ## 5. Operate
 
@@ -84,7 +84,7 @@ After a registry restart, services re-register on their next heartbeat (about 30
 
 | Symptom | Cause and fix |
 |---|---|
-| A service is missing from the dashboard | Its `EUREKA_URL` is wrong, or port 8761 is blocked from its host. Test from that host: `curl http://192.168.1.10:8761/actuator/health`. |
+| A service is missing from the dashboard | Its `EUREKA_URL` is wrong, or port 8761 is blocked from its host. Test from that host: `curl http://172.16.1.241:8761/actuator/health`. |
 | A service is registered with a `172.x` address | It runs in Docker without `EUREKA_INSTANCE_IP_ADDRESS=<its Proxmox IP>`. The gateway can't reach that address. |
 | Red "EMERGENCY! EUREKA MAY BE INCORRECTLY CLAIMING INSTANCES ARE UP" banner | Self-preservation is active because heartbeats were lost (e.g. after a network outage). It clears once services renew; stopped services stay listed until then. |
 | Container keeps restarting | `docker compose logs service-registry`; usually a typo in `.env` or not enough memory. |

@@ -1,0 +1,23 @@
+# Local development database for ms-ai-grc. Credentials are local defaults only.
+services:
+  postgres:
+    image: postgres:16
+    container_name: ms-ai-grc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ai_grc}
+      POSTGRES_USER: ${DB_USERNAME:-ai_grc}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-ai_grc}
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - ai-grc-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  ai-grc-postgres-data:

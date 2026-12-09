@@ -144,7 +144,8 @@ class LoginAndTokenIntegrationTest {
                 """.formatted(cin, email));
         assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
 
-        PkceCode code = authorize(openLoginPage("pharmacy-sentinel", sentinel, null), cin, email, true);
+        var sentinelLogin = openLoginPage("pharmacy-sentinel", sentinel, null);
+        PkceCode code = authorize(sentinelLogin, cin, email, true);
         assertThat(code).isNotNull();
         // what the React app sends: client_id + code_verifier in the body, no secret, no Basic header
         HttpResponse<String> token = http.send(HttpRequest.newBuilder(URI.create(url("/oauth2/token")))
@@ -179,6 +180,17 @@ class LoginAndTokenIntegrationTest {
                 + enc(nextRefreshToken)).statusCode()).isEqualTo(200);
         assertThat(publicForm("/oauth2/token", "grant_type=refresh_token&client_id=pharmacy-sentinel&refresh_token="
                 + enc(nextRefreshToken)).statusCode()).isEqualTo(400);
+        // then the OIDC logout (latest id_token) ends the identity session and returns to Sentinel's home page
+        HttpClient sameBrowser = sentinelLogin.getKey().client();
+        HttpResponse<String> logout = sameBrowser.send(htmlGet(url("/connect/logout?id_token_hint="
+                + enc(renewed.path("id_token").asText()) + "&client_id=pharmacy-sentinel&post_logout_redirect_uri="
+                + enc("http://localhost:5173/"))), HttpResponse.BodyHandlers.ofString());
+        assertThat(logout.statusCode()).as(logout.body()).isEqualTo(302);
+        assertThat(location(logout)).isEqualTo("http://localhost:5173/");
+        HttpResponse<String> again = sameBrowser.send(htmlGet(url("/oauth2/authorize?response_type=code"
+                + "&client_id=pharmacy-sentinel&scope=openid&redirect_uri=" + enc(sentinel) + "&state=s&code_challenge="
+                + challenge(randomVerifier()) + "&code_challenge_method=S256")), HttpResponse.BodyHandlers.ofString());
+        assertThat(location(again)).as("CIN / code asked again").endsWith("/login");
 
         // an unregistered return URL is refused before any login page
         HttpClient browser = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();

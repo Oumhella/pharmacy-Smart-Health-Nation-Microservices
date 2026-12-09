@@ -8,24 +8,24 @@ Every variable of `api-gateway/.env`, with its allowed values. Shared rules (sec
 
 | Variable | Status | Allowed values | Default | Example | Guidelines |
 |---|---|---|---|---|---|
-| `EUREKA_URL` | **Required** | `http://<registry host>:8761/eureka/` | `http://localhost:8761/eureka/` | `http://192.168.1.10:8761/eureka/` | Keep the final `/eureka/`. Even when the registry runs on the same host, use the LAN IP: `localhost` is the container itself. |
-| `EUREKA_INSTANCE_IP_ADDRESS` | **Required** | IP of **this** host (LXC container) on the LAN | the container's IP (`172.x`) | `192.168.1.10` | Shown on the Eureka dashboard; used by any service that would call the gateway through Eureka. |
+| `EUREKA_URL` | **Required** | `http://<registry host>:8761/eureka/` | `http://localhost:8761/eureka/` | `http://172.16.1.241:8761/eureka/` | Keep the final `/eureka/`. Even when the registry runs on the same host, use the LAN IP: `localhost` is the container itself. |
+| `EUREKA_INSTANCE_IP_ADDRESS` | **Required** | IP of **this** host (LXC container) on the LAN | the container's IP (`172.x`) | `172.16.1.242` | Shown on the Eureka dashboard; used by any service that would call the gateway through Eureka. |
 
 ## 2. Token validation (must match ms-identite-ins)
 
 | Variable | Status | Allowed values | Default | Example | Guidelines |
 |---|---|---|---|---|---|
-| `IDENTITY_ISSUER` | **Required** | `http://<this gateway's host>:8080` (or the public `https://` address if a proxy sits in front); no trailing `/` | `http://localhost:8001` | `http://192.168.1.10:8080` | **Exactly** the value of `IDENTITY_ISSUER` in `ms-identite-ins/.env`. One different character and every API call gets 401 `invalid_token`. |
-| `IDENTITY_JWK_SET_URI` | **Required** | `http://<identity host>:8001/oauth2/jwks` | `http://localhost:8001/oauth2/jwks` | `http://192.168.1.11:8001/oauth2/jwks` | Direct address of the identity service (`lb://` cannot be used here). Test it from the gateway host: `curl http://192.168.1.11:8001/oauth2/jwks` must return `{"keys":[…]}`. |
+| `IDENTITY_ISSUER` | **Required** | `http://<this gateway's host>:8080` (or the public `https://` address if a proxy sits in front); no trailing `/` | `http://localhost:8001` | `http://172.16.1.242:8080` | **Exactly** the value of `IDENTITY_ISSUER` in `ms-identite-ins/.env`. One different character and every API call gets 401 `invalid_token`. |
+| `IDENTITY_JWK_SET_URI` | **Required** | `http://<identity host>:8001/oauth2/jwks` | `http://localhost:8001/oauth2/jwks` | `http://172.16.1.243:8001/oauth2/jwks` | Direct address of the identity service (`lb://` cannot be used here). Test it from the gateway host: `curl http://172.16.1.243:8001/oauth2/jwks` must return `{"keys":[…]}`. |
 | `JWT_AUDIENCE` | Optional | same value as in ms-identite-ins | `platform-api` | `platform-api` | Tokens without this `aud` are refused. |
 
 ## 3. Browsers
 
 | Variable | Status | Allowed values | Default | Example | Guidelines |
 |---|---|---|---|---|---|
-| `CORS_ALLOWED_ORIGINS` | **Required** | comma-separated origins: `http://<host>:<port>`, no path, no trailing `/` | `http://localhost:3000,http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176` | `http://192.168.1.10:5173,http://192.168.1.10:5174,http://192.168.1.10:5175,http://192.168.1.10:5176` | One entry per frontend, exactly as in the browser's address bar (`localhost` and the IP are different origins). Missing origin: the browser blocks the frontend's calls (CORS error in the console). If a TLS proxy sits in front of the gateway, also add its public `https://…` origin, or the login form gets a 403 (finding F4). Avoid `*`. |
+| `CORS_ALLOWED_ORIGINS` | **Required** | comma-separated origins: `http://<host>:<port>`, no path, no trailing `/` | `http://localhost:3000,http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176` | `http://172.16.1.221:5173,http://172.16.1.221:5174,http://172.16.1.223:5175,http://172.16.1.224:5176` | One entry per frontend, exactly as in the browser's address bar (`localhost` and the IP are different origins). Missing origin: the browser blocks the frontend's calls (CORS error in the console). If a TLS proxy sits in front of the gateway, also add its public `https://…` origin, or the login form gets a 403 (finding F4). Avoid `*`. |
 | `CORS_ALLOW_CREDENTIALS` | Optional | `true`, `false` | `false` | `false` | Keep `false`: the frontends send their token in the `Authorization` header, not in cookies. `true` only if a frontend needs cookies, and never together with `*`. |
-| `GATEWAY_TRUSTED_PROXIES` | **Required** | Java regex of client IPs, in single quotes | `127\.0\.0\.1\|0:0:0:0:0:0:0:1` (this machine only) | `'192\.168\.1\.\d{1,3}\|127\.0\.0\.1\|0:0:0:0:0:0:0:1'` | Must match **the IPs of the browsers** (your LAN), or of the reverse proxy if there is one. For those callers the gateway tells the identity service its public address, so the login page stays on `:8080`. If it doesn't match, the login sends browsers to `<identity host>:8001` and fails. Escape each dot as `\.`. For a `10.0.0.x` LAN: `'10\.0\.0\.\d{1,3}\|127\.0\.0\.1\|0:0:0:0:0:0:0:1'`. |
+| `GATEWAY_TRUSTED_PROXIES` | **Required** | Java regex of client IPs, in single quotes | `127\.0\.0\.1\|0:0:0:0:0:0:0:1` (this machine only) | `'172\.16\.1\.\d{1,3}\|127\.0\.0\.1\|0:0:0:0:0:0:0:1'` | Must match **the IPs of the browsers** (your LAN), or of the reverse proxy if there is one. For those callers the gateway tells the identity service its public address, so the login page stays on `:8080`. If it doesn't match, the login sends browsers to `<identity host>:8001` and fails. Escape each dot as `\.`. For a `10.0.0.x` LAN: `'10\.0\.0\.\d{1,3}\|127\.0\.0\.1\|0:0:0:0:0:0:0:1'`. |
 | `RATE_LIMIT_TRUSTED_PROXIES` | **Check** | `0`, `1`, `2`, … | `0` | `0` | `0` when browsers connect directly (the gateway then ignores `X-Forwarded-For`, so a client cannot fake its IP). Set it to the number of proxies in front of the gateway (usually `1` behind a reverse proxy). Otherwise every user shares the proxy's IP and its rate limit (only 1 token request per second for everyone). |
 
 In the table, `\|` stands for `|` (Markdown needs the escape): in `.env` write a plain `|`.
@@ -44,7 +44,8 @@ The gateway finds services in Eureka (`lb://<name>`). Only set these to force a 
 
 | Variable | Status | Allowed values | Default | Example | Guidelines |
 |---|---|---|---|---|---|
-| `FRAUDE_SERVICE_URI` | **Check** | `lb://ms-ia-fraude` or `http://<host>:8003` | `lb://ms-ia-fraude` | `http://192.168.1.11:8003` | ms-ia-fraude now registers in Eureka (`EUREKA_ENABLED=true` on its side). Then remove the line and the default (Eureka) applies. Keep a direct URL only if ms-ia-fraude runs without Eureka. |
+| `FRAUDE_SERVICE_URI` | **Check** | `lb://ms-ia-fraude` or `http://<host>:8003` | `lb://ms-ia-fraude` | `http://172.16.1.221:8003` | ms-ia-fraude now registers in Eureka (`EUREKA_ENABLED=true` on its side). Then remove the line and the default (Eureka) applies. Keep a direct URL only if ms-ia-fraude runs without Eureka. |
+| `RECHERCHE_SERVICE_URI` | Optional | `lb://ms-recherche` or `http://<host>:8007` | `lb://ms-recherche` | `http://172.16.1.223:8007` | Leave unset if ms-recherche registers in Eureka under the name `ms-recherche`. Set a direct URL only if it runs without Eureka. |
 | `IDENTITY_SERVICE_URI` (Advanced) | Optional | `lb://ms-identite-ins` or `http://<host>:8001` | `lb://ms-identite-ins` | | Leave unset. |
 | `FACTURATION_SERVICE_URI` (Advanced) | Optional | `lb://ms-facturation-amo` or `http://<host>:8002` | `lb://ms-facturation-amo` | | Leave unset. |
 
@@ -56,11 +57,11 @@ Direct base URLs, used **only** by this status page: a wrong value shows that se
 
 | Variable | Status | Allowed values | Default | Example |
 |---|---|---|---|---|
-| `HEALTH_IDENTITY_URI` | **Check** | `http://<host>:<port>`, no path | `http://localhost:8001` | `http://192.168.1.11:8001` |
-| `HEALTH_FACTURATION_URI` | **Check** | same | `http://localhost:8002` | `http://192.168.1.11:8002` |
-| `HEALTH_FRAUDE_URI` | **Check** | same | `http://localhost:8003` | `http://192.168.1.11:8003` |
-| `HEALTH_ENTREPOT_URI` | **Check** | same | `http://localhost:8006` | `http://192.168.1.13:8006` |
-| `HEALTH_MACERT_URI` | **Check** | `http://<host>:8011/actuator` (S3 serves `/actuator/health`) | `http://localhost:8011/actuator` | `http://192.168.1.13:8011/actuator` |
+| `HEALTH_IDENTITY_URI` | **Check** | `http://<host>:<port>`, no path | `http://localhost:8001` | `http://172.16.1.243:8001` |
+| `HEALTH_FACTURATION_URI` | **Check** | same | `http://localhost:8002` | `http://172.16.1.221:8002` |
+| `HEALTH_FRAUDE_URI` | **Check** | same | `http://localhost:8003` | `http://172.16.1.221:8003` |
+| `HEALTH_ENTREPOT_URI` | **Check** | same | `http://localhost:8006` | `http://172.16.1.223:8006` |
+| `HEALTH_MACERT_URI` | **Check** | `http://<host>:8011/actuator` (S3 serves `/actuator/health`) | `http://localhost:8011/actuator` | `http://172.16.1.224:8011/actuator` |
 
 Advanced: `DOWNSTREAM_HEALTH_USE_DISCOVERY=true` takes the addresses from Eureka instead (the four lines are then only a fallback). `DOWNSTREAM_HEALTH_TIMEOUT` (default `1500ms`) and `DOWNSTREAM_HEALTH_CACHE_TTL` (default `5s`) set how long a check waits and how long a result is reused.
 

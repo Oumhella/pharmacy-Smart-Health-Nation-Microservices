@@ -1,0 +1,166 @@
+# Control plane of the shared deployment plan: node Control (172.16.1.231), one LXC per service.
+#
+#   LXC 172.16.1.241  profile registry  service-registry (Eureka)       :8761
+#   LXC 172.16.1.242  profile gateway   api-gateway + its Redis          :8080
+#   LXC 172.16.1.243  profile identity  ms-identite-ins + its MySQL      :8001
+#   LXC 172.16.1.244  profile kafka     Kafka broker (KRaft, single)     :9092
+#
+# On each LXC (repository cloned, see ENV-GUIDE.md):
+#   scripts/setup-env.sh                       # once: creates the three .env files + the keystore
+#   scripts/control-plane.sh <profile>         # = docker compose ... --profile <profile> up -d --build
+# Boot order (plan section 6): registry -> identity -> gateway -> kafka, then
+#   scripts/create-kafka-topics.sh             # on the Kafka LXC, once
+#
+# Settings come from each service's own .env (service-registry/.env, api-gateway/.env,
+# ms-identite-ins/.env). control-plane.sh passes that file to compose too, so the ${...} below
+# are read from it. Sidecars (Redis, MySQL) are not published: only the service ports above are.
+
+name: control-plane
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+
+  # ------------------------------------------------------------------ 172.16.1.241
+  service-registry:
+    profiles: ["registry"]
+    build: ./service-registry
+    image: smart-health/service-registry:${IMAGE_TAG:-latest}
+    container_name: service-registry
+    restart: unless-stopped
+    env_file:
+      - path: ./service-registry/.env
+        required: false
+    ports:
+      - "8761:8761"
+    logging: *logging
+
+  # ------------------------------------------------------------------ 172.16.1.242
+  redis:
+    profiles: ["gateway"]
+    image: redis:7-alpine
+    container_name: api-gateway-redis
+    restart: unless-stopped
+    env_file:
+      - path: ./api-gateway/.env
+        required: false
+    # Rate-limit buckets are short-lived: no persistence. Password only if REDIS_PASSWORD is set.
+    command: >
+      sh -c 'exec redis-server --save "" --appendonly no
+      $${REDIS_PASSWORD:+--requirepass "$$REDIS_PASSWORD"}'
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli $${REDIS_PASSWORD:+-a \"$$REDIS_PASSWORD\" --no-auth-warning} ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *logging
+
+  api-gateway:
+    profiles: ["gateway"]
+    build: ./api-gateway
+    image: smart-health/api-gateway:${IMAGE_TAG:-latest}
+    container_name: api-gateway
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    env_file:
+      - path: ./api-gateway/.env
+        required: false
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    ports:
+      # Same port inside and outside: Eureka advertises EUREKA_INSTANCE_IP_ADDRESS:8080.
+      - "8080:8080"
+    logging: *logging
+
+  # ------------------------------------------------------------------ 172.16.1.243
+  mysql:
+    profiles: ["identity"]
+    image: mysql:8.4
+    container_name: ms-identite-ins-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-identity_db}
+      MYSQL_USER: ${DB_USERNAME:-identity}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-}
+    volumes:
+      - identity-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    logging: *logging
+
+  ms-identite-ins:
+    profiles: ["identity"]
+    build: ./ms-identite-ins
+    image: smart-health/ms-identite-ins:${IMAGE_TAG:-latest}
+    container_name: ms-identite-ins
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file:
+      - path: ./ms-identite-ins/.env
+        required: false
+    environment:
+      DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-identity_db}?preserveInstants=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
+      JWT_KEYSTORE_PATH: file:/run/secrets/identity-signing.p12
+    volumes:
+      - ./ms-identite-ins/secrets/identity-signing.p12:/run/secrets/identity-signing.p12:ro
+    ports:
+      # Same port inside and outside: Eureka advertises EUREKA_INSTANCE_IP_ADDRESS:8001.
+      - "8001:8001"
+    logging: *logging
+
+  # ------------------------------------------------------------------ 172.16.1.244
+  # Single broker, no redundancy by design (plan section 4.3): it advertises its LAN address so
+  # clients on other machines can reconnect after the bootstrap, and every replication factor is 1.
+  kafka:
+    profiles: ["kafka"]
+    image: apache/kafka:4.4.0
+    container_name: kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_LISTENERS: "PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://${KAFKA_ADVERTISED_HOST:-172.16.1.244}:9092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@localhost:9093"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_DEFAULT_REPLICATION_FACTOR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: "/var/lib/kafka/data"
+      # Same max message size as ms-entrepot-omop's KAFKA_MAX_MESSAGE_BYTES (root docker-compose.yml).
+      KAFKA_MESSAGE_MAX_BYTES: "${KAFKA_MAX_MESSAGE_BYTES:-1048576}"
+      KAFKA_REPLICA_FETCH_MAX_BYTES: "${KAFKA_MAX_MESSAGE_BYTES:-1048576}"
+    volumes:
+      - kafka-broker-data:/var/lib/kafka/data
+    ports:
+      - "9092:9092"
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    logging: *logging
+
+volumes:
+  identity-mysql-data:
+  kafka-broker-data:

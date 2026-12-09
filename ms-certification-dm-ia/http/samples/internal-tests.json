@@ -1,0 +1,6 @@
+{
+  "accuracy": 0.91,
+  "sensitivity": 0.89,
+  "specificity": 0.92,
+  "datasetSize": 1200
+}

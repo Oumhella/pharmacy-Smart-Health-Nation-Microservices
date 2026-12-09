@@ -1,0 +1,129 @@
+server:
+  port: ${SERVER_PORT:8010}       # port assigned to S2 in the platform (README of the shared repository)
+  shutdown: graceful
+
+spring:
+  application:
+    name: ms-certification-dm-ia  # Eureka name: the gateway routes /api/v1/certification/** to lb://ms-certification-dm-ia
+  config:
+    import: ${EVAL_THRESHOLDS_FILE:classpath:thresholds.yml}
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  flyway:
+    enabled: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # Flyway owns the schema
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+  servlet:
+    multipart:
+      max-file-size: ${MAX_UPLOAD_MB:50}MB
+      max-request-size: 55MB
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${JWKS_URI}   # ms-identite-ins: http://localhost:8001/oauth2/jwks
+      client:
+        # Service token (client_credentials) used to deliver decisions to S3. G1 creates the client
+        # "ms-certification-dm-ia"; the secret comes from the environment, never from Git.
+        registration:
+          s2-service:
+            provider: identite
+            client-id: ${S2_CLIENT_ID:ms-certification-dm-ia}
+            client-secret: ${S2_CLIENT_SECRET:}
+            authorization-grant-type: client_credentials
+            client-authentication-method: client_secret_basic
+        provider:
+          identite:
+            token-uri: ${IDENTITY_TOKEN_URI:http://localhost:8001/oauth2/token}
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: ${EUREKA_PREFER_IP:true}
+
+springdoc:
+  swagger-ui:
+    path: /docs                   # repository convention: OpenAPI documentation on /docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-components: always   # component names and statuses only, no details
+      probes:
+        enabled: true               # /actuator/health/liveness and /readiness
+      group:
+        readiness:
+          include: readinessState,db,minio
+
+logging:
+  structured:
+    format:
+      console: logstash             # JSON logs, MDC (correlationId) included
+
+s2:
+  roles:                      # Groupe D ms-identite-ins role strings
+    researcher: CHERCHEUR
+    agent: AGENT_AGENCE
+    committee: MEMBRE_COMITE_CERT
+    analyst: ANALYSTE_CERT
+  security:
+    issuer: ${JWT_ISSUER:}            # empty = issuer not checked (G1: http://localhost:8001)
+    audience: ${JWT_AUDIENCE:platform-api}
+    encryption-key: ${S2_ENCRYPTION_KEY:}   # base64 AES-256 key for researchers' prediction API keys (option B)
+  m2:
+    allowed-callers: ${M2_ALLOWED_CALLERS:ms-macert-soc}   # sub of the service tokens allowed to send M2
+  scheduling:
+    enabled: ${SCHEDULING_ENABLED:true}
+  audit:
+    hash-chain: false     # true = tamper-evident chain (serializes audit writes until commit)
+  storage:
+    endpoint: ${MINIO_ENDPOINT}
+    access-key: ${MINIO_ACCESS_KEY}
+    secret-key: ${MINIO_SECRET_KEY}
+    documents-bucket: s2-dossier-documents
+    test-sets-bucket: s2-sealed-test-sets
+  documents:
+    max-upload-mb: ${MAX_UPLOAD_MB:50}
+  s1:
+    base-url: ${S1_BASE_URL}         # for example http://ai-grc-stub:8080
+    timeout-ms: 3000
+    retries: 1
+  s3:
+    base-url: ${S3_BASE_URL:}        # ms-macert-soc; empty = decisions stay queued in the outbox
+    timeout-ms: 5000
+    retry-window-hours: 24
+  complement:
+    deadline-days: ${COMPLEMENT_DEADLINE_DAYS:15}
+    max-rounds: ${COMPLEMENT_MAX_ROUNDS:3}
+  recertification:
+    cron: ${RECERT_CRON:0 0 2 * * *}
+    period-months: 24
+  jobs:
+    complement-expiry-cron: ${COMPLEMENT_EXPIRY_CRON:0 0 * * * *}
+    outbox-delay-ms: ${OUTBOX_DISPATCH_DELAY_MS:30000}
+  evaluation:
+    prediction:
+      batch-size: 100
+      timeout-ms: 10000
+      max-run-minutes: 15
+      sample-size: ${EVAL_SAMPLE_SIZE:1000}
+      max-response-bytes: 2000000
+      noise-ratio: 0.05
+      allowed-hosts: ${PREDICTION_ALLOWED_HOSTS:}   # demo allow-list (http and private addresses allowed for these hosts only)

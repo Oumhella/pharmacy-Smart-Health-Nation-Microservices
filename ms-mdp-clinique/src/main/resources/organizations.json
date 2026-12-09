@@ -1,0 +1,11 @@
+[
+  { "id": "CHU-FES-01", "nom": "CHU Hassan II Fès", "type": "hospital" },
+  { "id": "HOP-FES-02", "nom": "Hôpital Al Ghassani Fès", "type": "hospital" },
+  { "id": "HOP-FES-03", "nom": "Hôpital Ibn Baja Fès", "type": "hospital" },
+  { "id": "CHU-RAB-01", "nom": "CHU Ibn Sina Rabat", "type": "hospital" },
+  { "id": "HOP-RAB-02", "nom": "Hôpital Avicenne Rabat", "type": "hospital" },
+  { "id": "HOP-RAB-03", "nom": "Hôpital Moulay Youssef Rabat", "type": "hospital" },
+  { "id": "HOP-TNG-01", "nom": "Hôpital Mohammed V Tanger", "type": "hospital" },
+  { "id": "HOP-TNG-02", "nom": "Hôpital Duc de Tovar Tanger", "type": "hospital" },
+  { "id": "HOP-TNG-03", "nom": "Hôpital Al Kortobi Tanger", "type": "hospital" }
+]

@@ -6,11 +6,11 @@
 #   - the platform's own secrets (back-office client, keystore, database, Redis, super admin) are
 #     random, generated on this machine, and stay in the .env files only.
 #
-# Usage (from the repository root):
-#   scripts/setup-env.sh [--gateway-ip IP] [--identity-ip IP] [--other-ip IP]
-#     --gateway-ip   host of service-registry + api-gateway  (replaces 192.168.1.10 in the templates)
-#     --identity-ip  host of ms-identite-ins, ms-ia-fraude, ms-facturation-amo (replaces 192.168.1.11)
-#     --other-ip     host of ms-entrepot-omop and ms-macert-soc                 (replaces 192.168.1.13)
+# Usage (from the repository root, on each control-plane LXC):
+#   scripts/setup-env.sh [--registry-ip IP] [--gateway-ip IP] [--identity-ip IP]
+# The templates already hold the shared deployment plan's addresses (registry 172.16.1.241, gateway
+# 172.16.1.242, identity 172.16.1.243, group LXCs 172.16.1.221-.225): no option is needed. Use one only
+# if that control-plane address changes; it replaces the plan's address in the .env files created.
 #
 # Safe to run again: a .env that already exists is kept (IPs are only applied when it is created),
 # and a secret that already has a value is never changed (MySQL only reads its passwords when its
@@ -20,12 +20,12 @@ set -euo pipefail
 SHARED_CLIENT_SECRET="c5ec1788456952235dd4beb39a5d56e60508452f00300ef60fabdb31bf29f7c1"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-GATEWAY_IP="" IDENTITY_IP="" OTHER_IP=""
+REGISTRY_IP="" GATEWAY_IP="" IDENTITY_IP=""
 while [ $# -gt 0 ]; do
   case "$1" in
+    --registry-ip) REGISTRY_IP="$2"; shift 2 ;;
     --gateway-ip)  GATEWAY_IP="$2"; shift 2 ;;
     --identity-ip) IDENTITY_IP="$2"; shift 2 ;;
-    --other-ip)    OTHER_IP="$2"; shift 2 ;;
     -h|--help)     sed -n '2,19p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1 (see --help)" >&2; exit 1 ;;
   esac
@@ -64,10 +64,10 @@ create_env() {
   fi
   cp "$dir/.env.example" "$dir/.env"
   chmod 600 "$dir/.env"
-  [ -n "$GATEWAY_IP" ]  && sed -i "s/192\.168\.1\.10/$GATEWAY_IP/g" "$dir/.env"
-  [ -n "$IDENTITY_IP" ] && sed -i "s/192\.168\.1\.11/$IDENTITY_IP/g" "$dir/.env"
-  [ -n "$OTHER_IP" ]    && sed -i "s/192\.168\.1\.13/$OTHER_IP/g" "$dir/.env"
-  if [ -n "$GATEWAY_IP" ] && [ "$1" = "api-gateway" ]; then
+  [ -n "$REGISTRY_IP" ] && sed -i "s/172\.16\.1\.241\b/$REGISTRY_IP/g" "$dir/.env"
+  [ -n "$GATEWAY_IP" ]  && sed -i "s/172\.16\.1\.242\b/$GATEWAY_IP/g" "$dir/.env"
+  [ -n "$IDENTITY_IP" ] && sed -i "s/172\.16\.1\.243\b/$IDENTITY_IP/g" "$dir/.env"
+  if [ -n "$GATEWAY_IP" ] && [ "${GATEWAY_IP%.*}" != "172.16.1" ] && [ "$1" = "api-gateway" ]; then
     # browsers of the gateway's /24 network may get X-Forwarded-* (keeps the login on the gateway)
     local prefix; prefix="$(printf '%s' "${GATEWAY_IP%.*}" | sed 's/\./\\./g')"
     set_var "$dir/.env" GATEWAY_TRUSTED_PROXIES "'${prefix}\.\d{1,3}|127\.0\.0\.1|0:0:0:0:0:0:0:1'"

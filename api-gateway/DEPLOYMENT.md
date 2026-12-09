@@ -4,16 +4,16 @@ The single public entry point of the platform. It validates the JWTs issued by m
 
 | | |
 |---|---|
-| Proxmox host | `192.168.1.10` (shared with service-registry) |
+| Host | LXC `172.16.1.242` on node Control (control plane; the registry is on `172.16.1.241`) |
 | Containers | `api-gateway` (port **8080**, public on the LAN) and `api-gateway-redis` (internal, not exposed) |
-| Depends on | service-registry (`192.168.1.10:8761`), ms-identite-ins (`192.168.1.11:8001`, its public keys) |
+| Depends on | service-registry (`172.16.1.241:8761`), ms-identite-ins (`172.16.1.243:8001`, its public keys) |
 | Data | none (rate-limit counters in Redis are short-lived and not persisted) |
 
 Platform start order: service-registry → ms-identite-ins → **api-gateway** → business services. Starting the gateway earlier is harmless: routes answer `503` until their service registers.
 
 ## 1. Prepare the Proxmox host
 
-Same host as the registry (see [service-registry/DEPLOYMENT.md](../service-registry/DEPLOYMENT.md), section 1): Docker Engine with Compose 2.24 or newer, static IP `192.168.1.10`, and nesting enabled for an LXC container. Allow about **1 GB RAM** for the gateway and Redis.
+Its own LXC, prepared like the registry's (see [service-registry/DEPLOYMENT.md](../service-registry/DEPLOYMENT.md), section 1): Docker Engine with Compose 2.24 or newer, static IP `172.16.1.242`, and nesting enabled for an LXC container. Allow about **1 GB RAM** for the gateway and Redis.
 
 **Firewall:**
 - **8080:** open to the whole LAN (browsers, frontends).
@@ -21,7 +21,7 @@ Same host as the registry (see [service-registry/DEPLOYMENT.md](../service-regis
 - **6379:** bound to `127.0.0.1` by the compose file, never exposed.
 
 The gateway itself must reach:
-- `192.168.1.11:8001`: identity keys and routes
+- `172.16.1.243:8001`: identity keys and routes
 - every business service's host and port
 
 ```bash
@@ -38,17 +38,17 @@ nano .env          # replace the CHANGE ME values
 
 | Variable | Deployment value | Why |
 |---|---|---|
-| `EUREKA_URL` | `http://192.168.1.10:8761/eureka/` | Where services are looked up. |
-| `EUREKA_INSTANCE_IP_ADDRESS` | `192.168.1.10` | The gateway registers too; without it, Eureka would list the container's `172.x` address. |
-| `IDENTITY_ISSUER` | `http://192.168.1.10:8080` | **Must be identical** to `IDENTITY_ISSUER` in ms-identite-ins: tokens whose `iss` differs are rejected (401). |
-| `IDENTITY_JWK_SET_URI` | `http://192.168.1.11:8001/oauth2/jwks` | The identity service's public keys (a direct URL, `lb://` cannot be used here). |
+| `EUREKA_URL` | `http://172.16.1.241:8761/eureka/` | Where services are looked up. |
+| `EUREKA_INSTANCE_IP_ADDRESS` | `172.16.1.242` | The gateway registers too; without it, Eureka would list the container's `172.x` address. |
+| `IDENTITY_ISSUER` | `http://172.16.1.242:8080` | **Must be identical** to `IDENTITY_ISSUER` in ms-identite-ins: tokens whose `iss` differs are rejected (401). |
+| `IDENTITY_JWK_SET_URI` | `http://172.16.1.243:8001/oauth2/jwks` | The identity service's public keys (a direct URL, `lb://` cannot be used here). |
 | `JWT_AUDIENCE` | `platform-api` | Expected `aud` of every token. |
-| `CORS_ALLOWED_ORIGINS` | the frontend URL(s), e.g. `http://192.168.1.10:5173` | Browsers may only call the API from these origins (exact values, comma-separated, no wildcard). |
-| `GATEWAY_TRUSTED_PROXIES` | `'192\.168\.1\.\d{1,3}\|127\.0\.0\.1\|0:0:0:0:0:0:0:1'` | **Required for login.** The gateway forwards the browser's host (`X-Forwarded-Host`) only for these callers, and that is what lets ms-identite-ins send browsers back to `http://192.168.1.10:8080/login`. The default only trusts `localhost`. |
+| `CORS_ALLOWED_ORIGINS` | the frontend URL(s), e.g. `http://172.16.1.221:5173` | Browsers may only call the API from these origins (exact values, comma-separated, no wildcard). |
+| `GATEWAY_TRUSTED_PROXIES` | `'172\.16\.1\.\d{1,3}\|127\.0\.0\.1\|0:0:0:0:0:0:0:1'` | **Required for login.** The gateway forwards the browser's host (`X-Forwarded-Host`) only for these callers, and that is what lets ms-identite-ins send browsers back to `http://172.16.1.242:8080/login`. The default only trusts `localhost`. |
 | `RATE_LIMIT_TRUSTED_PROXIES` | `0` | No proxy in front of the gateway: the rate limit is keyed on the real client IP. |
 | `REDIS_PASSWORD` | a long random value | Redis password (the compose file passes it to both containers). |
-| `FRAUDE_SERVICE_URI` | `http://192.168.1.11:8003` | **Required for the fraud routes** (`/api/v1/fraude/**`, `/api/v1/fraud/analyze`, `/api/v1/fraud/cases/**`). ms-ia-fraude does not register in Eureka, so this route uses a direct URL; the default `http://localhost:8003` points at the gateway container itself and fails in Docker. |
-| `HEALTH_IDENTITY_URI`, `HEALTH_FACTURATION_URI`, `HEALTH_FRAUDE_URI`, `HEALTH_ENTREPOT_URI` | `http://192.168.1.11:8001`, `…:8002`, `…:8003`, `http://192.168.1.13:8006` | Targets of the public page `/actuator/health/services`. |
+| `FRAUDE_SERVICE_URI` | `http://172.16.1.221:8003` | **Required for the fraud routes** (`/api/v1/fraude/**`, `/api/v1/fraud/analyze`, `/api/v1/fraud/cases/**`). ms-ia-fraude does not register in Eureka, so this route uses a direct URL; the default `http://localhost:8003` points at the gateway container itself and fails in Docker. |
+| `HEALTH_IDENTITY_URI`, `HEALTH_FACTURATION_URI`, `HEALTH_FRAUDE_URI`, `HEALTH_ENTREPOT_URI` | `http://172.16.1.243:8001`, `…:8002`, `…:8003`, `http://172.16.1.223:8006` | Targets of the public page `/actuator/health/services`. |
 | `JAVA_OPTS`, `IMAGE_TAG` | see `.env.example` | JVM memory share; image tag for rollback. |
 
 The compose file sets `REDIS_HOST=redis` (the Redis container) itself. Every other setting, such as rate limits, timeouts and circuit breakers, keeps its default from `application.yml`; see [README.md](README.md) section 4.
@@ -72,22 +72,22 @@ From any machine on the LAN:
 
 ```bash
 # Gateway alive (liveness stays UP even if a downstream service is down)
-curl -s http://192.168.1.10:8080/actuator/health/liveness            # {"status":"UP"}
+curl -s http://172.16.1.242:8080/actuator/health/liveness            # {"status":"UP"}
 
 # Routed to ms-identite-ins: OIDC discovery, issuer = the gateway URL
-curl -s http://192.168.1.10:8080/.well-known/openid-configuration | grep -o '"issuer":"[^"]*"'
+curl -s http://172.16.1.242:8080/.well-known/openid-configuration | grep -o '"issuer":"[^"]*"'
 
 # No token -> 401 with the uniform error body
-curl -i http://192.168.1.10:8080/api/v1/ins/ping
+curl -i http://172.16.1.242:8080/api/v1/ins/ping
 
 # Login page served through the gateway
-curl -s -o /dev/null -w "%{http_code}\n" http://192.168.1.10:8080/login             # 200
+curl -s -o /dev/null -w "%{http_code}\n" http://172.16.1.242:8080/login             # 200
 
 # State of every downstream service (public page)
-curl -s http://192.168.1.10:8080/actuator/health/services
+curl -s http://172.16.1.242:8080/actuator/health/services
 ```
 
-**Login redirect check (important):** open `http://192.168.1.10:8080/oauth2/authorize?response_type=code&client_id=platform-dev-client&scope=openid&redirect_uri=<DEV_CLIENT_REDIRECT_URI>&code_challenge=abc&code_challenge_method=S256` in a browser. The address bar must show **`http://192.168.1.10:8080/login`**. If it shows `192.168.1.11:8001`, `GATEWAY_TRUSTED_PROXIES` doesn't match your machine's IP. Always use the LAN address, also on the Proxmox host itself: a request to `http://localhost:8080` reaches the gateway container from the Docker bridge address (`172.x.0.1`), which the regex above does not trust, so its login redirects go to `192.168.1.11:8001`.
+**Login redirect check (important):** open `http://172.16.1.242:8080/oauth2/authorize?response_type=code&client_id=platform-dev-client&scope=openid&redirect_uri=<DEV_CLIENT_REDIRECT_URI>&code_challenge=abc&code_challenge_method=S256` in a browser. The address bar must show **`http://172.16.1.242:8080/login`**. If it shows `172.16.1.243:8001`, `GATEWAY_TRUSTED_PROXIES` doesn't match your machine's IP. Always use the LAN address, also on the Proxmox host itself: a request to `http://localhost:8080` reaches the gateway container from the Docker bridge address (`172.x.0.1`), which the regex above does not trust, so its login redirects go to `172.16.1.243:8001`.
 
 ## 5. Operate
 
@@ -107,9 +107,9 @@ If Redis stops, the gateway keeps working and **fails open**: requests pass with
 | Symptom | Cause and fix |
 |---|---|
 | Every API call returns `401` with a valid-looking token | `IDENTITY_ISSUER` differs between the gateway and ms-identite-ins, or the token was issued by another instance. Compare the token's `iss` with `.env`. |
-| `401` and a log about fetching keys | The gateway cannot reach `IDENTITY_JWK_SET_URI`: `curl http://192.168.1.11:8001/oauth2/jwks` from this host. |
+| `401` and a log about fetching keys | The gateway cannot reach `IDENTITY_JWK_SET_URI`: `curl http://172.16.1.243:8001/oauth2/jwks` from this host. |
 | `503 SERVICE_UNAVAILABLE` for a route | The service isn't registered in Eureka (check the dashboard), is registered with a `172.x` IP, or is down. |
-| Login sends the browser to `192.168.1.11:8001` | `GATEWAY_TRUSTED_PROXIES` doesn't match the client IP (see section 4). |
+| Login sends the browser to `172.16.1.243:8001` | `GATEWAY_TRUSTED_PROXIES` doesn't match the client IP (see section 4). |
 | Browser error "blocked by CORS policy" | Add the frontend's exact origin (scheme, host, port) to `CORS_ALLOWED_ORIGINS`, then `docker compose up -d`. |
 | `429 TOO_MANY_REQUESTS` during tests | Normal limits: 10 token requests burst per IP, 40 API requests burst per user. Raise `RATE_LIMIT_*` in `.env` for load tests. |
 | `/actuator/health` says DOWN but routing works | The overall health includes Redis and breakers; Docker uses `/actuator/health/liveness` on purpose. Check `docker compose ps redis`. |

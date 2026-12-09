@@ -1,0 +1,10 @@
+target/
+ui/
+.mvn/
+mvnw
+mvnw.cmd
+*.xlsx
+*.md
+.env
+.idea/
+.vscode/

@@ -1,0 +1,1231 @@
+{
+  "service": "ms-macert-soc",
+  "groupe": "G4",
+  "version_contrat": "2.4",
+  "port": 8011,
+  "route_api_gateway": "/api/v1/macert/**",
+  "documentation": "doc/g4-ms-macert-soc-integration.md",
+  "conventions": {
+    "protocole": "REST (JSON sur HTTP) via api-gateway ; pas de Kafka pour ce service",
+    "authentification": "Authorization: Bearer <JWT RS256 émis par ms-identite-ins> ; audience platform-api ; S3 revérifie le jeton",
+    "service_a_service": "Jeton client_credentials ; le claim sub (= client_id) doit être le nom exact du service",
+    "headers": {
+      "Content-Type": "application/json (POST)",
+      "Idempotency-Key": "Obligatoire sur tous les POST ; même clé + même contenu = même réponse ; contenu différent = 409 CONFLIT_IDEMPOTENCE ; conservation 7 jours",
+      "X-Correlation-ID": "Recommandé ; repris dans la réponse et propagé ; généré si absent"
+    },
+    "format": "snake_case ; dates ISO 8601 UTC ; champs inconnus refusés (400)",
+    "pagination": "?page=0&size=20&sort=date_declaration,desc ; réponse { content, page, size, total } ; size max 100",
+    "erreur": {
+      "status": 400,
+      "error": "Bad Request",
+      "code": "VALIDATION_ERROR",
+      "message": "Le champ type est obligatoire.",
+      "path": "/api/v1/macert/evenements",
+      "timestamp": "2026-12-03T03:12:01Z"
+    },
+    "donnees_interdites": "Aucune identité de patient ni donnée de santé",
+    "etablissements": "Les codes d'établissement des jetons de G1 (claim etablissements) sont la référence unique"
+  },
+  "enumerations": {
+    "gravite": [
+      "FAIBLE",
+      "MOYEN",
+      "GRAVE",
+      "CRITIQUE"
+    ],
+    "statut_incident": [
+      "DECLARE",
+      "QUALIFIE",
+      "EN_TRAITEMENT",
+      "EN_ATTENTE_CONFIRMATION",
+      "CLOS",
+      "FAUSSE_ALERTE"
+    ],
+    "type_incident": [
+      "CYBERATTAQUE",
+      "RANCONGICIEL",
+      "FUITE_DONNEES",
+      "COMPTE_COMPROMIS",
+      "INDISPONIBILITE",
+      "HAMECONNAGE",
+      "FAUSSE_ALERTE_PUBLIQUE",
+      "INCIDENT_IA",
+      "AUTRE"
+    ],
+    "statut_notification_m2": [
+      "EN_ATTENTE",
+      "ENVOYE",
+      "ACQUITTE",
+      "ECHEC",
+      "NON_APPLICABLE"
+    ],
+    "statut_recommandation": [
+      "A_FAIRE",
+      "CONFIRMEE",
+      "BLOQUEE",
+      "ANNULEE"
+    ],
+    "destinataire_recommandation": [
+      "GROUPE",
+      "ETABLISSEMENT"
+    ],
+    "nature_cible": [
+      "COMPTE",
+      "IP:<adresse>",
+      "FSE",
+      "ALERTE_PUBLIQUE:<id>",
+      "SCHEMA:<nom>",
+      "ECHANGE:<id>",
+      "PARTENAIRE:<identifiant>",
+      "PORTAIL",
+      "OFFICINE:<code>"
+    ],
+    "decision_s2": [
+      "EN_EXAMEN",
+      "MAINTENU",
+      "SUSPENDU",
+      "RETIRE"
+    ]
+  },
+  "sources_autorisees": {
+    "ms-identite-ins": {
+      "groupe": "G1",
+      "active": true,
+      "types": [
+        "ECHECS_CONNEXION",
+        "CONNEXIONS_MASSIVES",
+        "COMPTE_BLOQUE",
+        "JETON_SUSPECT"
+      ]
+    },
+    "ms-ia-fraude": {
+      "groupe": "G1",
+      "active": true,
+      "types": [
+        "COMPTE_COMPROMIS",
+        "USURPATION"
+      ]
+    },
+    "ms-citizen-multilingual": {
+      "groupe": "G2",
+      "active": false,
+      "types": [
+        "FAUSSE_ALERTE_PUBLIQUE",
+        "HAMECONNAGE",
+        "ABUS_PORTAIL"
+      ]
+    },
+    "ms-pharmacy-sentinel": {
+      "groupe": "G2",
+      "active": false,
+      "types": [
+        "ACCES_ANORMAL",
+        "COMPTE_PARTAGE",
+        "DONNEES_FALSIFIEES"
+      ]
+    },
+    "entrepot-omop": {
+      "groupe": "G3",
+      "active": false,
+      "types": [
+        "EXPORT_ANORMAL",
+        "ACCES_NON_AUTORISE"
+      ]
+    },
+    "ms-health-data-exchange": {
+      "groupe": "G5",
+      "active": false,
+      "types": [
+        "PARTENAIRE_INCONNU",
+        "ECHANGE_REFUSE"
+      ]
+    },
+    "ms-mdp-clinique": {
+      "groupe": "G4",
+      "active": true,
+      "types": [
+        "ACCES_ANORMAL",
+        "ACCES_HORS_ETABLISSEMENT"
+      ]
+    }
+  },
+  "sources_note": "D24 : seules les sources de G1 et G4 sont actives ; celles de G2, G3 et G5 sont désactivées (migration V5), réactivables par le super admin (PUT /admin/sources/{service}).",
+  "endpoints_exposes": [
+    {
+      "id": "declarer_incident",
+      "method": "POST",
+      "endpoint": "/api/v1/macert/incidents",
+      "roles": [
+        "DECLARANT_HOPITAL"
+      ],
+      "regles": [
+        "etablissement_id est pris dans le claim etablissement_actif, jamais dans le corps",
+        "ia_id accepté seulement pour type INCIDENT_IA",
+        "échéance de qualification : +4 h, ou +30 min si gravite_estimee = CRITIQUE"
+      ],
+      "request_example": {
+        "type": "INCIDENT_IA",
+        "titre": "RadioScan : tumeurs non détectées",
+        "description": "3 tumeurs confirmées par biopsie non signalées par RadioScan v2.1",
+        "date_detection": "2026-12-03T08:30:00Z",
+        "gravite_estimee": "GRAVE",
+        "ia_id": "3f2b6c1e-8a4d-4b7e-9c11-0a1b2c3d4e5f",
+        "perimetre": "Service de radiologie"
+      },
+      "response_201_example": {
+        "numero": "INC-2026-0590",
+        "statut": "DECLARE",
+        "etablissement_id": "CHU_TETOUAN",
+        "date_declaration": "2026-12-03T09:00:00Z",
+        "echeance_qualification": "2026-12-03T13:00:00Z"
+      }
+    },
+    {
+      "id": "lister_incidents",
+      "method": "GET",
+      "endpoint": "/api/v1/macert/incidents?statut=&gravite=&type=&etablissement=&du=&au=&analyste=&en_retard=&m2=&page=&size=&sort=",
+      "roles": [
+        "DECLARANT_HOPITAL (son établissement)",
+        "ANALYSTE_CERT",
+        "SUPER_ADMIN (avec m2=true seulement)"
+      ],
+      "regles": [
+        "m2=true : incidents concernés par une notification M2 (statut M2 différent de NON_APPLICABLE)",
+        "SUPER_ADMIN sans m2=true : 403 FORBIDDEN"
+      ]
+    },
+    {
+      "id": "detail_incident",
+      "method": "GET",
+      "endpoint": "/api/v1/macert/incidents/{numero}",
+      "roles": [
+        "DECLARANT_HOPITAL (son établissement)",
+        "ANALYSTE_CERT"
+      ],
+      "regles": [
+        "Incident d'un autre établissement : 404 INCIDENT_INCONNU"
+      ]
+    },
+    {
+      "id": "assigner",
+      "method": "POST",
+      "endpoint": "/api/v1/macert/incidents/{numero}/assignation",
+      "roles": [
+        "ANALYSTE_CERT"
+      ],
+      "regles": [
+        "Corps facultatif : absent = l'appelant s'assigne l'incident",
+        "analyste_uid doit porter le rôle ANALYSTE_CERT, sinon 400 VALIDATION_ERROR",
+        "Réassignation possible tant que l'incident n'est ni CLOS ni FAUSSE_ALERTE ; tracée dans l'historique"
+      ],
+      "request_example": {
+        "analyste_uid": "2215"
+      }
+    },
+    {
+      "id": "qualifier",
+      "method": "POST",
+      "endpoint": "/api/v1/macert/incidents/{numero}/qualification",
+      "roles": [
+        "ANALYSTE_CERT"
+      ],
+      "regles": [
+        "Déclenche M2 si type = INCIDENT_IA, gravite ∈ {GRAVE, CRITIQUE} et ia_id renseigné"
+      ],
+      "request_example": {
+        "type": "INCIDENT_IA",
+        "gravite": "GRAVE",
+        "ia_id": "3f2b6c1e-8a4d-4b7e-9c11-0a1b2c3d4e5f",
+        "certificat_id": "CERT-IA-2026-014",
+        "perimetre": "CHU de Tétouan, radiologie",
+        "justification": "Erreurs de détection confirmées, risque pour les patients"
+      },
+      "response_200_example": {
+        "numero": "INC-2026-0590",
+        "statut": "QUALIFIE",
+        "notification_m2": "EN_ATTENTE"
+      }
+    },
+    {
+      "id": "fausse_alerte",
+      "method": "POST",
+      "endpoint": "/api/v1/macert/incidents/{numero}/fausse-alerte",
+      "roles": [
+        "ANALYSTE_CERT"
+      ],
+      "request_example": {
+        "justification": "Hôpital mal configuré, aucun accès non autorisé"
+      }
+    },
+    {
+      "id": "messages",
+      "method": "POST, GET",
+      "endpoint": "/api/v1/macert/incidents/{numero}/messages",
+      "roles": [
+        "DECLARANT_HOPITAL (son incident)",
+        "ANALYSTE_CERT"
+      ],
+      "request_example": {
+        "contenu": "Pouvez-vous joindre les journaux du pare-feu ?"
+      }
+    },
+    {
+      "id": "ajouter_piece_jointe",
+      "method": "POST",
+      "endpoint": "/api/v1/macert/incidents/{numero}/pieces-jointes",
+      "roles": [
+        "DECLARANT_HOPITAL (son incident)",
+        "ANALYSTE_CERT"
+      ],
+      "content_type": "multipart/form-data",
+      "regles": [
+        "20 Mo par fichier, 10 fichiers par incident",
+        "extensions : pdf, png, jpg, jpeg, txt, log, csv",
+        "empreinte SHA-256 calculée par S3",
+        "aucune donnée médicale"
+      ],
+      "response_201_example": {
+        "id": "PJ-0590-2",
+        "nom": "journaux-radio.log",
+        "taille_ko": 238,
+        "sha256": "4b1d…07cc"
+      }
+    },
+    {
+      "id": "lister_pieces_jointes",
+      "method": "GET",
+      "endpoint": "/api/v1/macert/incidents/{numero}/pieces-jointes",
+      "roles": [
+        "DECLARANT_HOPITAL (son incident)",
+        "ANALYSTE_CERT"
+      ]
+    },
+    {
+      "id": "telecharger_piece_jointe",
+      "method": "GET",
+      "endpoint": "/api/v1/macert/pieces-jointes/{id}",
+      "roles": [
+        "DECLARANT_HOPITAL (son incident)",
+        "ANALYSTE_CERT"
+      ]
+    },
+    {
+      "id": "enquete_m4",
+      "method": "POST",
+      "endpoint": "/api/v1/macert/incidents/{numero}/audits",
+      "roles": [
+        "ANALYSTE_CERT"
+      ],
+      "regles": [
+        "motif obligatoire",
+        "période ≤ 31 jours (sinon 422 PERIODE_TROP_LONGUE)",
+        "1 000 accès maximum par enquête",
+        "aucun contenu médical"
+      ],
+      "request_example": {
+        "compte_uid": "1042",
+        "debut": "2026-03-01T00:00:00Z",
+        "fin": "2026-03-05T23:59:59Z",
+        "motif": "Soupçon de compte compromis (alerte ms-ia-fraude)"
+      },
+      "response_201_example": {
+        "audit_id": "AUD-2026-0031",
+        "nb_resultats": 200,
+        "acces": [
+          {
+            "date": "2026-03-03T03:12:44Z",
+            "action": "R",
+            "dossier_ref": "Patient/<référence S4>",
+            "etablissement_id": "CHU_TETOUAN",
+            "ip": "185.xx.xx.12"
+          }
+        ]
+      }
+    },
+    {
+      "id": "etat_m2",
+      "method": "GET",
+      "endpoint": "/api/v1/macert/incidents/{numero}/notifications-m2",
+      "roles": [
+        "ANALYSTE_CERT",
+        "SUPER_ADMIN"
+      ]
+    },
+    {
+      "id": "renvoi_m2",
+      "method": "POST",
+      "endpoint": "/api/v1/macert/incidents/{numero}/notifications-m2/renvoi",
+      "roles": [
+        "ANALYSTE_CERT"
+      ],
+      "regles": [
+        "Uniquement si la notification est au statut ECHEC"
+      ]
+    },
+    {
+      "id": "ajouter_recommandation",
+      "method": "POST",
+      "endpoint": "/api/v1/macert/incidents/{numero}/recommandations",
+      "roles": [
+        "ANALYSTE_CERT"
+      ],
+      "regles": [
+        "échéance par défaut : CRITIQUE 2 h, GRAVE 24 h, MOYEN 3 j, FAIBLE 7 j"
+      ],
+      "request_example": {
+        "destinataire_type": "GROUPE",
+        "groupe": "G1",
+        "service": "ms-identite-ins",
+        "action": "Suspendre le compte 3305 et révoquer ses jetons",
+        "echeance": "2026-12-05T22:00:00Z"
+      }
+    },
+    {
+      "id": "lister_recommandations",
+      "method": "GET",
+      "endpoint": "/api/v1/macert/recommandations?groupe=&service=&statut=&en_retard=&page=&size=",
+      "roles": [
+        "Référent enregistré dans S3 (ses services)",
+        "DECLARANT_HOPITAL (son établissement)",
+        "ANALYSTE_CERT (toutes ; en_retard=true pour le suivi)"
+      ],
+      "response_200_example": {
+        "content": [
+          {
+            "id": "REC-2026-0142",
+            "incident_numero": "INC-2026-0571",
+            "gravite": "CRITIQUE",
+            "groupe": "G1",
+            "service": "ms-identite-ins",
+            "action": "Suspendre le compte 3305 et révoquer ses jetons",
+            "echeance": "2026-12-05T22:00:00Z",
+            "statut": "A_FAIRE"
+          }
+        ],
+        "page": 0,
+        "size": 20,
+        "total": 1
+      }
+    },
+    {
+      "id": "detail_recommandation",
+      "method": "GET",
+      "endpoint": "/api/v1/macert/recommandations/{id}",
+      "roles": [
+        "Référent ou DECLARANT_HOPITAL destinataire",
+        "ANALYSTE_CERT"
+      ],
+      "regles": [
+        "Mêmes champs que la liste, plus commentaire, confirme_par, confirme_le"
+      ]
+    },
+    {
+      "id": "modifier_recommandation",
+      "method": "PATCH",
+      "endpoint": "/api/v1/macert/recommandations/{id}",
+      "roles": [
+        "ANALYSTE_CERT"
+      ],
+      "request_examples": [
+        {
+          "echeance": "2026-12-06T12:00:00Z"
+        },
+        {
+          "statut": "ANNULEE",
+          "commentaire": "Action déjà réalisée par l'établissement"
+        }
+      ],
+      "regles": [
+        "Une recommandation ANNULEE ne peut plus être confirmée (422 TRANSITION_INTERDITE)",
+        "Chaque modification est inscrite dans l'historique"
+      ]
+    },
+    {
+      "id": "confirmer_recommandation",
+      "method": "POST",
+      "endpoint": "/api/v1/macert/recommandations/{id}/confirmation",
+      "roles": [
+        "Référent enregistré dans S3 (ses services)",
+        "DECLARANT_HOPITAL (son établissement)"
+      ],
+      "request_example": {
+        "statut": "CONFIRMEE",
+        "commentaire": "Compte suspendu à 21:15, jetons révoqués"
+      },
+      "regles": [
+        "statut ∈ {CONFIRMEE, BLOQUEE}",
+        "commentaire obligatoire",
+        "Impossible sur une recommandation ANNULEE"
+      ]
+    },
+    {
+      "id": "rattacher_evenement",
+      "method": "POST",
+      "endpoint": "/api/v1/macert/incidents/{numero}/evenements/{evenement_id}",
+      "roles": [
+        "ANALYSTE_CERT"
+      ],
+      "regles": [
+        "l'alerte quitte son incident actuel (non clos)",
+        "tracé dans l'historique des deux incidents"
+      ]
+    },
+    {
+      "id": "detacher_evenement",
+      "method": "DELETE",
+      "endpoint": "/api/v1/macert/incidents/{numero}/evenements/{evenement_id}",
+      "roles": [
+        "ANALYSTE_CERT"
+      ],
+      "regles": [
+        "S3 crée un nouvel incident DECLARE pour l'alerte (type selon la correspondance événement → incident)"
+      ]
+    },
+    {
+      "id": "cloturer",
+      "method": "POST",
+      "endpoint": "/api/v1/macert/incidents/{numero}/cloture",
+      "roles": [
+        "ANALYSTE_CERT"
+      ],
+      "regles": [
+        "Toutes les recommandations doivent être CONFIRMEE ou ANNULEE (sinon 422 RECOMMANDATIONS_NON_CONFIRMEES)"
+      ],
+      "request_example": {
+        "cause_racine": "Mot de passe réutilisé, sans second facteur",
+        "mesures": "Compte suspendu par G1, OTP rendu obligatoire",
+        "lecons": "Imposer l'OTP pour tous les comptes médecins",
+        "notification_cndp": true,
+        "signalement_macert_national": false
+      }
+    },
+    {
+      "id": "porte_commune",
+      "method": "POST",
+      "endpoint": "/api/v1/macert/evenements",
+      "appelants": "Jeton client_credentials dont le sub figure dans sources_autorisees",
+      "regles": [
+        "source doit être égal au sub du jeton",
+        "type doit être autorisé pour la source (sinon 403)",
+        "date_detection ni future ni antérieure de plus de 7 jours",
+        "description ≤ 1 000 caractères, aucune donnée patient",
+        "regroupement : même compte_uid ou même cible identifiée (NATURE:identifiant), fenêtre 2 h, incident non clos",
+        "émetteur : envoi non bloquant, nouvelles tentatives à 1 min, 5 min, 15 min puis toutes les heures pendant 24 h, même Idempotency-Key",
+        "anti-avalanche : au plus 1 alerte par minute pour un même couple (compte ou cible, type)"
+      ],
+      "request_example": {
+        "source": "ms-ia-fraude",
+        "type": "COMPTE_COMPROMIS",
+        "gravite_estimee": "GRAVE",
+        "date_detection": "2026-12-03T03:12:00Z",
+        "compte_uid": "1042",
+        "etablissement_id": "CHU_TETOUAN",
+        "cible": "FSE",
+        "description": "140 FSE en 20 min hors horaires",
+        "references": [
+          "FSE-2026-00412",
+          "FSE-2026-00413"
+        ]
+      },
+      "response_202_example": {
+        "evenement_id": "EVT-2026-11873",
+        "incident_id": "INC-2026-0594",
+        "regroupe": true
+      }
+    },
+    {
+      "id": "lister_evenements",
+      "method": "GET",
+      "endpoint": "/api/v1/macert/evenements?source=&rattache=&du=&au=",
+      "roles": [
+        "ANALYSTE_CERT"
+      ]
+    },
+    {
+      "id": "suivi_evenement",
+      "method": "GET",
+      "endpoint": "/api/v1/macert/evenements/{id}",
+      "roles": [
+        "La source émettrice (ses alertes seulement)",
+        "ANALYSTE_CERT"
+      ],
+      "response_200_example": {
+        "evenement_id": "EVT-2026-11873",
+        "source": "ms-ia-fraude",
+        "type": "COMPTE_COMPROMIS",
+        "recu_le": "2026-12-03T03:12:02Z",
+        "incident_id": "INC-2026-0594",
+        "statut_incident": "EN_TRAITEMENT"
+      },
+      "regles": [
+        "Alerte d'une autre source : 404"
+      ]
+    },
+    {
+      "id": "decision_s2",
+      "method": "POST",
+      "endpoint": "/api/v1/macert/incidents/{numero}/decisions-s2",
+      "appelants": "Jeton client_credentials, sub = ms-certification-dm-ia",
+      "request_example": {
+        "reference_s2": "DOS-CERT-2026-077",
+        "ia_id": "3f2b6c1e-8a4d-4b7e-9c11-0a1b2c3d4e5f",
+        "certificat_id": "CERT-IA-2026-014",
+        "decision": "SUSPENDU",
+        "date_decision": "2026-12-04T15:00:00Z",
+        "commentaire": "Suspension jusqu'à une nouvelle évaluation sur jeu de test scellé"
+      },
+      "response_200_example": {
+        "numero": "INC-2026-0590",
+        "decision_s2": "SUSPENDU"
+      },
+      "regles": [
+        "decision ∈ EN_EXAMEN, MAINTENU, SUSPENDU, RETIRE",
+        "plusieurs envois autorisés, le dernier fait foi, historique conservé",
+        "reference_s2 doit correspondre à l'accusé de M2 (sinon 422 REFERENCE_S2_INCONNUE)",
+        "ne change pas le statut de l'incident",
+        "Idempotency-Key obligatoire"
+      ]
+    },
+    {
+      "id": "referentiels",
+      "method": "GET",
+      "endpoint": "/api/v1/macert/referentiels",
+      "roles": [
+        "Tout jeton valide (utilisateur ou service)"
+      ],
+      "regles": [
+        "Renvoie gravités, types d'incident, types autorisés par source, décisions S2, statuts de recommandation",
+        "Une valeur ajoutée n'est pas un changement cassant"
+      ]
+    },
+    {
+      "id": "moi",
+      "method": "GET",
+      "endpoint": "/api/v1/macert/moi",
+      "roles": [
+        "Tout jeton utilisateur valide"
+      ],
+      "response_200_example": {
+        "sub": "y.idrissi@chu-tetouan.ma",
+        "uid": "1187",
+        "roles": [
+          "DECLARANT_HOPITAL"
+        ],
+        "etablissements": [
+          "CHU_TETOUAN",
+          "HOPITAL_MEDIOUNA"
+        ],
+        "etablissement_actif": "CHU_TETOUAN",
+        "services_referent": [
+          {
+            "groupe": "G2",
+            "service": "ms-pharmacy-sentinel"
+          }
+        ]
+      },
+      "regles": [
+        "Ce que S3 retient du jeton G1, plus les services dont le compte est référent (D8)",
+        "Le front en déduit les espaces à ouvrir (RSSI, analyste, référent, administrateur)"
+      ]
+    },
+    {
+      "id": "analystes",
+      "method": "GET",
+      "endpoint": "/api/v1/macert/analystes",
+      "roles": [
+        "ANALYSTE_CERT"
+      ],
+      "response_200_example": [
+        {
+          "uid": "2210",
+          "nom": "Salma Benali"
+        },
+        {
+          "uid": "2215",
+          "nom": "Omar Chraibi"
+        }
+      ],
+      "regles": [
+        "Analystes ACTIF lus chez G1 (comptes-g1-analystes) ; cache 5 min, jamais en base",
+        "G1 ne répond pas : 502 IDENTITE_INDISPONIBLE"
+      ]
+    },
+    {
+      "id": "indicateurs",
+      "method": "GET",
+      "endpoint": "/api/v1/macert/indicateurs?du=&au=",
+      "roles": [
+        "ANALYSTE_CERT",
+        "SUPER_ADMIN",
+        "DECLARANT_HOPITAL (son établissement)"
+      ]
+    },
+    {
+      "id": "rapport_pdf",
+      "method": "GET",
+      "endpoint": "/api/v1/macert/indicateurs/rapport.pdf?du=&au=",
+      "roles": [
+        "ANALYSTE_CERT",
+        "SUPER_ADMIN"
+      ],
+      "response": "application/pdf"
+    },
+    {
+      "id": "admin_referents",
+      "method": "GET, POST, DELETE",
+      "endpoint": "/api/v1/macert/admin/referents",
+      "roles": [
+        "SUPER_ADMIN"
+      ],
+      "request_example": {
+        "uid": "2047",
+        "groupe": "G1",
+        "service": "ms-identite-ins"
+      }
+    },
+    {
+      "id": "admin_sources",
+      "method": "GET, PUT",
+      "endpoint": "/api/v1/macert/admin/sources",
+      "roles": [
+        "SUPER_ADMIN"
+      ]
+    },
+    {
+      "id": "stats",
+      "method": "GET",
+      "endpoint": "/api/v1/macert/stats",
+      "roles": [
+        "Jeton de service portant le scope stats.read (Health Data Hub, ms-entrepot-omop)"
+      ],
+      "regles": [
+        "Enveloppe fixe : source, genere_le, elements[{code, libelle, affichage (facultatif), donnees}]",
+        "Statistiques de synthèse uniquement : ni nom, ni INS, ni numéro d'incident, ni établissement",
+        "Réponse < 5 s et < 1 Mo ; un élément non calculable est omis",
+        "401 sans jeton, 403 sans le scope stats.read",
+        "Source macert : un nom de source par service de G4"
+      ],
+      "appelants": [
+        "ms-entrepot-omop"
+      ],
+      "response_200_example": {
+        "source": "macert",
+        "genere_le": "2026-12-04T10:00:00Z",
+        "elements": [
+          {
+            "code": "incidents_ouverts",
+            "libelle": "Incidents en cours",
+            "affichage": "kpi",
+            "donnees": {
+              "valeur": 14,
+              "unite": "nombre"
+            }
+          },
+          {
+            "code": "incidents_ouverts_par_statut",
+            "libelle": "Incidents en cours par étape",
+            "affichage": "tableau",
+            "donnees": {
+              "colonnes": [
+                "Statut",
+                "Nombre"
+              ],
+              "lignes": [
+                [
+                  "Déclaré",
+                  3
+                ],
+                [
+                  "Qualifié",
+                  2
+                ],
+                [
+                  "En traitement",
+                  5
+                ],
+                [
+                  "En attente de confirmation",
+                  4
+                ]
+              ]
+            }
+          },
+          {
+            "code": "incidents_declares_30j_par_gravite",
+            "libelle": "Incidents déclarés sur 30 jours, par gravité",
+            "affichage": "barres",
+            "donnees": {
+              "categories": [
+                "Faible",
+                "Moyen",
+                "Grave",
+                "Critique"
+              ],
+              "valeurs": [
+                9,
+                15,
+                10,
+                4
+              ]
+            }
+          },
+          {
+            "code": "incidents_declares_30j_par_type",
+            "libelle": "Incidents déclarés sur 30 jours, par type",
+            "affichage": "barres",
+            "donnees": {
+              "categories": [
+                "Cyberattaque",
+                "Rançongiciel",
+                "Fuite de données",
+                "Compte compromis",
+                "Indisponibilité",
+                "Hameçonnage",
+                "Fausse alerte publique",
+                "Incident IA",
+                "Autre"
+              ],
+              "valeurs": [
+                6,
+                2,
+                4,
+                9,
+                3,
+                7,
+                2,
+                3,
+                2
+              ]
+            }
+          },
+          {
+            "code": "incidents_declares_par_mois",
+            "libelle": "Incidents déclarés par mois",
+            "affichage": "courbe",
+            "donnees": {
+              "points": [
+                {
+                  "date": "2026-06",
+                  "valeur": 24
+                },
+                {
+                  "date": "2026-07",
+                  "valeur": 29
+                },
+                {
+                  "date": "2026-08",
+                  "valeur": 33
+                },
+                {
+                  "date": "2026-09",
+                  "valeur": 27
+                },
+                {
+                  "date": "2026-10",
+                  "valeur": 41
+                },
+                {
+                  "date": "2026-11",
+                  "valeur": 36
+                }
+              ]
+            }
+          },
+          {
+            "code": "qualification_dans_delai_30j_pct",
+            "libelle": "Qualifications dans le délai (loi 05-20), 30 jours",
+            "affichage": "kpi",
+            "donnees": {
+              "valeur": 93.9,
+              "unite": "pourcentage",
+              "dans_delai": 31,
+              "total": 33
+            }
+          },
+          {
+            "code": "delai_moyen_qualification_30j_min",
+            "libelle": "Délai moyen de qualification, 30 jours",
+            "affichage": "kpi",
+            "donnees": {
+              "valeur": 74,
+              "unite": "minutes"
+            }
+          },
+          {
+            "code": "qualifications_en_retard",
+            "libelle": "Incidents non qualifiés hors délai",
+            "affichage": "kpi",
+            "donnees": {
+              "valeur": 1,
+              "unite": "nombre"
+            }
+          },
+          {
+            "code": "fausses_alertes_30j_pct",
+            "libelle": "Part de fausses alertes, 30 jours",
+            "affichage": "kpi",
+            "donnees": {
+              "valeur": 13.2,
+              "unite": "pourcentage",
+              "fausses_alertes": 5,
+              "total": 38
+            }
+          },
+          {
+            "code": "evenements_recus_24h_par_source",
+            "libelle": "Alertes reçues des services sur 24 h",
+            "affichage": "barres",
+            "donnees": {
+              "categories": [
+                "ms-identite-ins",
+                "ms-ia-fraude",
+                "ms-citizen-multilingual",
+                "ms-pharmacy-sentinel",
+                "ms-entrepot-omop",
+                "ms-health-data-exchange",
+                "ms-mdp-clinique"
+              ],
+              "valeurs": [
+                42,
+                17,
+                5,
+                3,
+                2,
+                6,
+                11
+              ]
+            }
+          },
+          {
+            "code": "recommandations_par_statut",
+            "libelle": "Recommandations envoyées aux services",
+            "affichage": "tableau",
+            "donnees": {
+              "colonnes": [
+                "Statut",
+                "Nombre"
+              ],
+              "lignes": [
+                [
+                  "À faire",
+                  11
+                ],
+                [
+                  "Bloquée",
+                  2
+                ],
+                [
+                  "Confirmée (30 jours)",
+                  27
+                ]
+              ]
+            }
+          },
+          {
+            "code": "recertifications_ia_demandees_30j",
+            "libelle": "Re-certifications IA demandées à S2, 30 jours",
+            "affichage": "kpi",
+            "donnees": {
+              "valeur": 2,
+              "unite": "nombre"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "sante",
+      "method": "GET",
+      "endpoint": "/actuator/health",
+      "roles": [
+        "public"
+      ]
+    },
+    {
+      "id": "metriques",
+      "method": "GET",
+      "endpoint": "/actuator/prometheus",
+      "roles": [
+        "Prometheus"
+      ]
+    },
+    {
+      "id": "documentation",
+      "method": "GET",
+      "endpoint": "/docs",
+      "roles": [
+        "public"
+      ]
+    }
+  ],
+  "appels_sortants": [
+    {
+      "id": "M2",
+      "vers": "ms-certification-dm-ia (S2)",
+      "method": "POST",
+      "endpoint": "/api/v1/certification/incidents",
+      "authentification": "Jeton client_credentials, sub = ms-macert-soc",
+      "headers": {
+        "Idempotency-Key": "<numero d'incident>",
+        "X-Correlation-ID": "<id>"
+      },
+      "declencheur": "Qualification avec type INCIDENT_IA, gravite GRAVE ou CRITIQUE, ia_id renseigné",
+      "fiabilite": "Outbox : tentatives à 0 s, 30 s, 1 min, 2 min, 5 min, 10 min puis toutes les 30 min, 10 au total ; ensuite ECHEC visible et renvoi manuel",
+      "request_example": {
+        "incident_id": "INC-2026-0590",
+        "ia_id": "3f2b6c1e-8a4d-4b7e-9c11-0a1b2c3d4e5f",
+        "certificat_id": "CERT-IA-2026-014",
+        "classe_risque": "ELEVE",
+        "gravite": "GRAVE",
+        "etablissement_id": "CHU_TETOUAN",
+        "date_qualification": "2026-12-03T10:40:00Z",
+        "resume": "3 tumeurs confirmées non détectées au CHU de Tétouan"
+      },
+      "response_attendue_202": {
+        "reference_s2": "DOS-CERT-2026-077"
+      },
+      "obligations_s2": [
+        "Idempotence sur Idempotency-Key (rejeu = 202 avec la même reference_s2)",
+        "Réponse en moins de 2 s",
+        "S2 décide seul de la suspension du certificat",
+        "Informer S3 de chaque décision du comité via POST /api/v1/macert/incidents/{numero}/decisions-s2"
+      ],
+      "valeurs_classe_risque": [
+        "FAIBLE",
+        "MOYEN",
+        "ELEVE",
+        null
+      ]
+    },
+    {
+      "id": "M4",
+      "vers": "ms-mdp-clinique (S4)",
+      "method": "GET",
+      "endpoint": "/fhir/v1/mdp/AuditEvent?agent={uid}&date=ge{debut}&date=le{fin}&_count=100",
+      "authentification": "Jeton client_credentials, sub = ms-macert-soc, autorisé sur AuditEvent uniquement",
+      "reponse_attendue": "Bundle FHIR R4 searchset d’AuditEvent trié par date, lien next si d’autres résultats (absolu ou relatif, ex. /fhir/v1/mdp/AuditEvent?_count=100&_page=1 : S3 le complète avec l’adresse de S4)",
+      "champs_utilises": [
+        "recorded",
+        "action",
+        "agent.who.identifier.value",
+        "agent.network.address",
+        "entity.what.reference",
+        "source.site"
+      ],
+      "robustesse": "Délai d'attente 3 s par page, 2 nouvelles tentatives, puis 504 AUDIT_INDISPONIBLE",
+      "obligations_s4": [
+        "Aucun contenu médical",
+        "Tracer la consultation dans son propre journal"
+      ]
+    },
+    {
+      "id": "LECTURE_IA",
+      "vers": "ms-ai-grc (S1)",
+      "method": "GET",
+      "endpoint": "/api/v1/ai-grc/ai-systems/{aiId}",
+      "authentification": "Jeton client_credentials, sub = ms-macert-soc (S1 doit l’élargir : route réservée aujourd’hui à CHERCHEUR et AGENT_AGENCE)",
+      "robustesse": "Non bloquant, délai d’attente 2 s ; si S1 ne répond pas ou refuse, M2 part avec classe_risque null",
+      "response_attendue_200": {
+        "aiId": "3f2b6c1e-8a4d-4b7e-9c11-0a1b2c3d4e5f",
+        "name": "RadioScan",
+        "version": "2.1",
+        "organization": "Éditeur RadioScan",
+        "publicSector": true,
+        "riskClass": "HIGH",
+        "status": "REGISTERED",
+        "certificationRequired": true,
+        "ownerUid": "4410"
+      },
+      "correspondance_classe_risque": {
+        "LOW": "FAIBLE",
+        "MEDIUM": "MOYEN",
+        "HIGH": "ELEVE",
+        "null": null
+      }
+    },
+    {
+      "id": "JWKS",
+      "vers": "ms-identite-ins (G1)",
+      "method": "GET",
+      "endpoint": "/oauth2/jwks"
+    },
+    {
+      "id": "JETON_SYSTEME",
+      "vers": "ms-identite-ins (G1)",
+      "method": "POST",
+      "endpoint": "/oauth2/token (grant_type=client_credentials, client_id=ms-macert-soc)"
+    },
+    {
+      "id": "comptes-g1-analystes",
+      "vers": "ms-identite-ins (G1)",
+      "method": "GET",
+      "endpoint": "/api/v1/ins/comptes/analystes-cert?page=&size=100&sort=id",
+      "authentification": "Jeton client_credentials, sub = ms-macert-soc, scope comptes.lecture (lecture seule)",
+      "but": "Liste des analystes assignables (GET /analystes) ; toutes les pages (10 au plus) ; comptes non ACTIF écartés par S3 ; cache 5 min, jamais en base",
+      "response_200_example": {
+        "content": [
+          {
+            "compte": {
+              "id": 2210,
+              "nom": "Benali",
+              "prenom": "Salma",
+              "roles": [
+                "ANALYSTE_CERT"
+              ],
+              "statut_compte": "ACTIF"
+            }
+          }
+        ],
+        "page": 0,
+        "size": 100,
+        "total_elements": 1,
+        "total_pages": 1
+      }
+    },
+    {
+      "id": "comptes-g1-compte",
+      "vers": "ms-identite-ins (G1)",
+      "method": "GET",
+      "endpoint": "/api/v1/ins/comptes/{route}/{id}",
+      "authentification": "Jeton client_credentials, sub = ms-macert-soc, scope comptes.lecture (lecture seule)",
+      "but": "Vérifier un analyste assigné (route analystes-cert, ACTIF) ou un référent (ACTIF) avant de l'enregistrer",
+      "routes_essayees_pour_un_referent": [
+        "analystes-cert",
+        "declarants-hopital",
+        "agents-agence",
+        "admins-pharmacie",
+        "pharmaciens",
+        "medecins",
+        "analystes-fraude",
+        "agents-amo",
+        "membres-comite-certification",
+        "chercheurs",
+        "membres-comite-recherche",
+        "receptionnistes"
+      ],
+      "response_200_example": {
+        "compte": {
+          "id": 2047,
+          "nom": "Alaoui",
+          "prenom": "Karim",
+          "roles": [
+            "AGENT_AGENCE"
+          ],
+          "statut_compte": "ACTIF"
+        }
+      },
+      "regles": [
+        "Routes existantes de ms-identite-ins, sans modification ; S3 n'appelle que les GET",
+        "S3 ne garde que id (= uid), prenom + nom, roles et statut_compte",
+        "Référent : routes essayées dans l'ordre jusqu'au premier compte trouvé ; jamais patients ni super-admins",
+        "uid non numérique : inconnu, sans appel"
+      ],
+      "erreurs": [
+        "404 : compte inexistant -> 400 VALIDATION_ERROR côté S3",
+        "Pas de réponse en 3 s (1 nouvelle tentative) -> 502 IDENTITE_INDISPONIBLE côté S3"
+      ]
+    }
+  ],
+  "erreurs": [
+    {
+      "http": 400,
+      "code": "VALIDATION_ERROR",
+      "renvoyer": false
+    },
+    {
+      "http": 401,
+      "code": "UNAUTHENTICATED",
+      "renvoyer": "après un nouveau jeton"
+    },
+    {
+      "http": 403,
+      "code": "FORBIDDEN",
+      "renvoyer": false
+    },
+    {
+      "http": 404,
+      "code": "INCIDENT_INCONNU",
+      "renvoyer": false
+    },
+    {
+      "http": 404,
+      "code": "RECOMMANDATION_INCONNUE",
+      "renvoyer": false
+    },
+    {
+      "http": 409,
+      "code": "CONFLIT_IDEMPOTENCE",
+      "renvoyer": false
+    },
+    {
+      "http": 409,
+      "code": "CONFLIT_VERSION",
+      "renvoyer": "après relecture"
+    },
+    {
+      "http": 422,
+      "code": "TRANSITION_INTERDITE",
+      "renvoyer": false
+    },
+    {
+      "http": 422,
+      "code": "REFERENCE_S2_INCONNUE",
+      "renvoyer": false
+    },
+    {
+      "http": 422,
+      "code": "PERIODE_TROP_LONGUE",
+      "renvoyer": false
+    },
+    {
+      "http": 422,
+      "code": "RECOMMANDATIONS_NON_CONFIRMEES",
+      "renvoyer": false
+    },
+    {
+      "http": 429,
+      "code": "TROP_DE_REQUETES",
+      "renvoyer": true
+    },
+    {
+      "http": 502,
+      "code": "S2_INDISPONIBLE",
+      "renvoyer": true
+    },
+    {
+      "http": 502,
+      "code": "AUDIT_ERREUR",
+      "renvoyer": true
+    },
+    {
+      "http": 502,
+      "code": "IDENTITE_INDISPONIBLE",
+      "renvoyer": true
+    },
+    {
+      "http": 503,
+      "code": "SERVICE_INDISPONIBLE",
+      "renvoyer": true
+    },
+    {
+      "http": 504,
+      "code": "AUDIT_INDISPONIBLE",
+      "renvoyer": true
+    },
+    {
+      "http": 500,
+      "code": "ERREUR_INTERNE",
+      "renvoyer": true
+    }
+  ],
+  "questions": "Ouvrir une issue sur le dépôt commun ou commenter la Pull Request de G4, préfixe [G4-S3]",
+  "clients_systeme_attendus": [
+    "ms-macert-soc",
+    "ms-identite-ins",
+    "ms-ia-fraude",
+    "ms-mdp-clinique",
+    "ms-certification-dm-ia",
+    "entrepot-omop"
+  ]
+}

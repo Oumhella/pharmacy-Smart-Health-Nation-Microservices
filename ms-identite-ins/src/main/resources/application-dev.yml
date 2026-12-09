@@ -60,6 +60,7 @@ identity:
   frontend-clients:
     pharmacy-sentinel:
       redirect-uris: ${SENTINEL_REDIRECT_URIS:http://localhost:5173/auth/callback}
+      post-logout-redirect-uris: ${SENTINEL_POST_LOGOUT_REDIRECT_URIS:http://localhost:5173/}
     g1-portal:                        # space-selector-ui (5174) and g1-portal-ui (5173) in local dev
       redirect-uris: ${G1_PORTAL_REDIRECT_URIS:http://localhost:5174/auth/callback,http://localhost:5173/auth/callback}
       post-logout-redirect-uris: ${G1_PORTAL_POST_LOGOUT_REDIRECT_URIS:http://localhost:5174/}

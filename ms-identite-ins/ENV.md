@@ -14,7 +14,7 @@ Every variable of `ms-identite-ins/.env`, with its allowed values. Shared rules 
 
 | Variable | Status | Allowed values | Default | Example | Guidelines |
 |---|---|---|---|---|---|
-| `IDENTITY_ISSUER` | **Required** | `http://<gateway host>:8080` (or the public `https://` address if a proxy sits in front); no trailing `/` | `http://localhost:8001` | `http://192.168.1.10:8080` | The platform's public URL, i.e. the **gateway**, never this service's own `:8001`. Written in every token (`iss`) and in the OIDC discovery document. Must be **identical** in `api-gateway/.env`. Changing it later invalidates every token issued before. |
+| `IDENTITY_ISSUER` | **Required** | `http://<gateway host>:8080` (or the public `https://` address if a proxy sits in front); no trailing `/` | `http://localhost:8001` | `http://172.16.1.242:8080` | The platform's public URL, i.e. the **gateway**, never this service's own `:8001`. Written in every token (`iss`) and in the OIDC discovery document. Must be **identical** in `api-gateway/.env`. Changing it later invalidates every token issued before. |
 | `JWT_AUDIENCE` | Optional | any short text | `platform-api` | `platform-api` | Written in every token (`aud`). Keep the default; if you change it, change it in the gateway and in every service that validates tokens. |
 | `JWT_KEYSTORE_PASSWORD` | **Required** 🔒 | the password chosen when creating the keystore | none | | Must open `./secrets/identity-signing.p12` (see DEPLOYMENT.md). Without it, or with a wrong one, the service does not start. |
 | `JWT_KEY_ALIAS` | Optional | the keystore entry's alias | empty = the keystore's only key | `identity-signing` | Same alias as in the `keytool -alias` command. Required only if the keystore holds several keys. |
@@ -26,8 +26,8 @@ Every variable of `ms-identite-ins/.env`, with its allowed values. Shared rules 
 
 | Variable | Status | Allowed values | Default | Example | Guidelines |
 |---|---|---|---|---|---|
-| `EUREKA_URL` | **Required** | `http://<registry host>:8761/eureka/` | `http://localhost:8761/eureka/` | `http://192.168.1.10:8761/eureka/` | Keep the final `/eureka/`. `localhost` is the container itself, so the default does not work in Docker. |
-| `EUREKA_INSTANCE_IP_ADDRESS` | **Required** | IP of **this** host (LXC container) on the LAN | the container's IP (`172.x`, unreachable) | `192.168.1.11` | The address the gateway uses to reach this service. If it is wrong, the gateway answers 503 for every identity route. |
+| `EUREKA_URL` | **Required** | `http://<registry host>:8761/eureka/` | `http://localhost:8761/eureka/` | `http://172.16.1.241:8761/eureka/` | Keep the final `/eureka/`. `localhost` is the container itself, so the default does not work in Docker. |
+| `EUREKA_INSTANCE_IP_ADDRESS` | **Required** | IP of **this** host (LXC container) on the LAN | the container's IP (`172.x`, unreachable) | `172.16.1.243` | The address the gateway uses to reach this service. If it is wrong, the gateway answers 503 for every identity route. |
 
 ## 4. Database (the MySQL container of this compose project)
 
@@ -56,7 +56,7 @@ Each start compares the clients with `.env` and updates them, so a changed redir
 |---|---|---|---|---|---|
 | `DEV_CLIENT_ID` | Optional | client id | `platform-dev-client` | | Confidential login client (with secret) for a server-side frontend. Keep the default. |
 | `DEV_CLIENT_SECRET` | **Required** 🔒 | random secret | none | | The service does not start if it is empty while `SEED_CLIENTS=true`. |
-| `DEV_CLIENT_REDIRECT_URI` | **Required** | one exact URL | none | `http://192.168.1.10:5173/callback` | Where that frontend receives the login code. Exact match: scheme, host, port and path. |
+| `DEV_CLIENT_REDIRECT_URI` | **Required** | one exact URL | none | `http://172.16.1.221:5173/callback` | Where that frontend receives the login code. Exact match: scheme, host, port and path. |
 | `DEV_BACKOFFICE_CLIENT_ID` | Optional | client id | `platform-backoffice` | | Machine client that manages accounts (scope `comptes.gestion`). Keep the default. |
 | `DEV_BACKOFFICE_CLIENT_SECRET` | **Required** 🔒 | random secret | none | | Gives full control over accounts: give it only to the back-office tool. |
 
@@ -89,16 +89,17 @@ Each client is created only if its redirect URIs are set. Rules for every URI:
 | Variable | Status | Allowed values | Default | Example | Guidelines |
 |---|---|---|---|---|---|
 | `SENTINEL_CLIENT_ID` | Optional | client id | `pharmacy-sentinel` | | Pharmacy Sentinel (React). Keep the default. |
-| `SENTINEL_REDIRECT_URIS` | **Check** | list of URLs | empty = not created | `http://192.168.1.10:5173/auth/callback` | Sentinel's real callback on the server. |
+| `SENTINEL_REDIRECT_URIS` | **Check** | list of URLs | empty = not created | `http://172.16.1.222:5173/auth/callback` | Sentinel's real callback on the server (G2's LXC). |
+| `SENTINEL_POST_LOGOUT_REDIRECT_URIS` | **Check** | list of URLs | empty (dev: `http://localhost:5173/`) | `http://172.16.1.222:5173/` | Sentinel's home page after `/connect/logout`. Keep the final `/`: it must match exactly. (`G1_PORTAL_POST_LOGOUT_REDIRECT_URIS` is for the `g1-portal` client only.) |
 | `G1_PORTAL_CLIENT_ID` | Optional | client id | `g1-portal` | | G1 frontends: space-selector-ui and g1-portal-ui. Keep the default: `space-selector-ui` uses it. |
-| `G1_PORTAL_REDIRECT_URIS` | **Required** | list of URLs | empty = not created | `http://192.168.1.10:5174/auth/callback,http://192.168.1.10:5173/auth/callback` | One `/auth/callback` per G1 frontend. Without the selector's URL, its login button gets a 400 error. |
-| `G1_PORTAL_POST_LOGOUT_REDIRECT_URIS` | **Required** | list of URLs | empty | `http://192.168.1.10:5174/` | The selector's home page, **with** the final `/`. Without it, "Se déconnecter" gets a 400 error. |
+| `G1_PORTAL_REDIRECT_URIS` | **Required** | list of URLs | empty = not created | `http://172.16.1.221:5174/auth/callback,http://172.16.1.221:5173/auth/callback,http://172.16.1.225:8013/oauth2/callback` | One `/auth/callback` per G1 frontend, plus G5's portal (`/oauth2/callback`, it uses this client). Without the selector's URL, its login button gets a 400 error. |
+| `G1_PORTAL_POST_LOGOUT_REDIRECT_URIS` | **Required** | list of URLs | empty | `http://172.16.1.221:5174/,http://172.16.1.225:8013` | The selector's home page, **with** the final `/`, and G5's portal. Without it, "Se déconnecter" gets a 400 error. |
 | `SUPERVISION_CLIENT_ID` | Optional | client id | `supervision-dashboard` | | Super admin supervision screen. Keep the default. |
-| `SUPERVISION_REDIRECT_URIS` | **Check** | list of URLs | empty = not created | `http://192.168.1.10:5175/auth/callback` | Port 5175 (5174 is the selector's). |
-| `SUPERVISION_POST_LOGOUT_REDIRECT_URIS` | **Check** | list of URLs | empty (dev: `http://localhost:5175/`) | `http://192.168.1.10:5175/` | The dashboard's home page after `/connect/logout` (the dashboard uses it). Keep the final `/`: it must match exactly. |
+| `SUPERVISION_REDIRECT_URIS` | **Check** | list of URLs | empty = not created | `http://172.16.1.223:5175/auth/callback` | Port 5175 (5174 is the selector's). |
+| `SUPERVISION_POST_LOGOUT_REDIRECT_URIS` | **Check** | list of URLs | empty (dev: `http://localhost:5175/`) | `http://172.16.1.223:5175/` | The dashboard's home page after `/connect/logout` (the dashboard uses it). Keep the final `/`: it must match exactly. |
 | `MACERT_FRONT_CLIENT_ID` | Optional | client id | `macert-soc` | | S3 ms-macert-soc frontend (G4). Keep the default. |
-| `MACERT_FRONT_REDIRECT_URIS` | **Check** | list of URLs | empty = not created | `http://192.168.1.10:5176/auth/callback` | Port 5176. Ask S3's team for the real URL on the server. |
-| `MACERT_FRONT_POST_LOGOUT_REDIRECT_URIS` | Optional | list of URLs | empty | `http://192.168.1.10:5176/` | Only if that frontend calls `/connect/logout`. |
+| `MACERT_FRONT_REDIRECT_URIS` | **Check** | list of URLs | empty = not created | `http://172.16.1.224:5176/auth/callback` | Port 5176. Ask S3's team for the real URL on the server. |
+| `MACERT_FRONT_POST_LOGOUT_REDIRECT_URIS` | Optional | list of URLs | empty | `http://172.16.1.224:5176/` | Only if that frontend calls `/connect/logout`. |
 
 ### Token lifetimes (Advanced, not in `.env.example`)
 

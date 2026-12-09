@@ -1,0 +1,11 @@
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+logging:
+  level:
+    com.g4.msaigrc: DEBUG
+
+docs:
+  public: ${DOCS_PUBLIC:true}

@@ -1,0 +1,11 @@
+# Evaluation thresholds per risk class (spec appendix B.2).
+# PLACEHOLDERS until the Agency's real rules are known (spec open point 10).
+# A criterion "passes" when the value meets the threshold of the dossier's risk class.
+# The result is shown in the report as an indicator; it NEVER decides on its own.
+# Override the whole file with EVAL_THRESHOLDS_FILE=file:/path/to/thresholds.yml
+s2:
+  evaluation:
+    thresholds:
+      LOW:    { min-sensitivity: 0.80, min-specificity: 0.80, max-bias-gap: 0.10, max-robustness-drop: 0.15 }
+      MEDIUM: { min-sensitivity: 0.85, min-specificity: 0.85, max-bias-gap: 0.08, max-robustness-drop: 0.10 }
+      HIGH:   { min-sensitivity: 0.90, min-specificity: 0.90, max-bias-gap: 0.05, max-robustness-drop: 0.08 }

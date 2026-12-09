@@ -1,0 +1,15 @@
+# =====================================================================
+# Développement local uniquement (SPRING_PROFILES_ACTIVE=dev). Jamais en production.
+# =====================================================================
+
+spring:
+  datasource:
+    username: ${DB_USERNAME:macert}          # base du docker-compose local (valeurs de développement)
+    password: ${DB_PASSWORD:macert}
+
+macert:
+  stubs-enabled: true                        # bouchons S1, S2 et S4 (§17.2, T6)
+
+logging:
+  level:
+    com.g4.macertsoc: DEBUG

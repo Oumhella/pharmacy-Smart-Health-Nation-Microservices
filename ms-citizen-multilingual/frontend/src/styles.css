@@ -110,6 +110,19 @@ summary:focus-visible {
   color: var(--color-text);
   font-size: 0.88rem;
 }
+.auth-button {
+  padding: 0.62rem 1rem;
+  border: 1px solid var(--color-blue-strong);
+  border-radius: 999px;
+  background: var(--color-blue-strong);
+  color: white;
+  font-size: 0.86rem;
+  font-weight: 700;
+  transition: transform 0.18s ease, background 0.18s ease, opacity 0.18s ease;
+}
+.auth-button:hover:not(:disabled) { transform: translateY(-1px); background: var(--color-blue); }
+.auth-button:disabled { cursor: wait; opacity: 0.65; }
+.auth-error { position: relative; z-index: 29; padding: 0.7rem 1rem; background: #fff0ed; color: #9f3e31; text-align: center; font-size: 0.86rem; }
 
 /* Home banner */
 .hero {

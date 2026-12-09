@@ -1,0 +1,224 @@
+### S2 (ms-certification-dm-ia) — Person 2 flow: evaluation, decision, registry, M2, suspension, supervision
+### Prerequisite: run s2-handover.http up to step 15 (the dossier {{dossierId}} is IN_EVALUATION).
+### Stack: `docker compose up --build` (WireMock also stubs S3 decisions-s2, the G1 token endpoint and a demo AI).
+
+@baseUrl = http://localhost:8082
+
+### 1. Tokens: evaluator, committee member, researcher, S3 service, Health Data Hub service
+GET {{baseUrl}}/dev/token?uid=agent-1&roles=AGENT_AGENCE
+
+> {% client.global.set("agentToken", response.body.token); %}
+
+###
+GET {{baseUrl}}/dev/token?uid=comite-1&roles=MEMBRE_COMITE_CERT
+
+> {% client.global.set("committeeToken", response.body.token); %}
+
+###
+GET {{baseUrl}}/dev/token?uid=u-1042&roles=CHERCHEUR
+
+> {% client.global.set("researcherToken", response.body.token); %}
+
+###
+GET {{baseUrl}}/dev/service-token?sub=ms-macert-soc
+
+> {% client.global.set("s3Token", response.body.token); %}
+
+###
+GET {{baseUrl}}/dev/service-token?sub=ms-entrepot-omop&scope=stats.read
+
+> {% client.global.set("hubToken", response.body.token); %}
+
+### 2. Upload a sealed test set for this evaluation
+POST {{baseUrl}}/api/v1/certification/test-sets
+Authorization: Bearer {{agentToken}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="name"
+
+TS-2026-04
+--boundary
+Content-Disposition: form-data; name="taskType"
+
+binary-classification
+--boundary
+Content-Disposition: form-data; name="recordCount"
+
+3
+--boundary
+Content-Disposition: form-data; name="subgroupAttributes"
+
+sex
+--boundary
+Content-Disposition: form-data; name="file"; filename="sealed-test-set.csv"
+Content-Type: text/csv
+
+< ./samples/sealed-test-set.csv
+--boundary--
+
+> {% client.global.set("testSetId", response.body.id); %}
+
+### 3. Option A — create a MANUAL evaluation (201 PLANNED)
+POST {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/evaluations
+Authorization: Bearer {{agentToken}}
+Content-Type: application/json
+
+{ "mode": "MANUAL", "testSetId": "{{testSetId}}" }
+
+> {% client.global.set("evaluationId", response.body.id); %}
+
+### 4. Enter the results (metrics, bias, robustness) -> COMPLETED, with threshold indicators
+PUT {{baseUrl}}/api/v1/certification/evaluations/{{evaluationId}}/results
+Authorization: Bearer {{agentToken}}
+Content-Type: application/json
+
+{
+  "metrics":    { "accuracy": 0.93, "sensitivity": 0.92, "specificity": 0.94, "f1": 0.92 },
+  "bias":       { "attribute": "sex", "groups": { "F": { "sensitivity": 0.91 }, "M": { "sensitivity": 0.93 } }, "maxGap": 0.02 },
+  "robustness": { "perturbation": "gaussian_noise", "accuracy": 0.88, "drop": 0.05 },
+  "notes": "Run on test set TS-2026-04."
+}
+
+### 5. Finalize: frozen report, dossier IN_EVALUATION -> EVALUATED
+POST {{baseUrl}}/api/v1/certification/evaluations/{{evaluationId}}/finalize
+Authorization: Bearer {{agentToken}}
+
+### 6. Report (agents and committee)
+GET {{baseUrl}}/api/v1/certification/evaluations/{{evaluationId}}/report
+Authorization: Bearer {{committeeToken}}
+
+### 7. Committee decision queue
+GET {{baseUrl}}/api/v1/certification/dossiers?status=EVALUATED
+Authorization: Bearer {{committeeToken}}
+
+### 8. Committee decides CERTIFIED (registry entry + certificate number + next re-certification date)
+POST {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/decision
+Authorization: Bearer {{committeeToken}}
+Content-Type: application/json
+
+{ "outcome": "CERTIFIED", "justification": "Meets HIGH thresholds; bias gap within limits." }
+
+> {% client.global.set("certificateNumber", response.body.certificateNumber); %}
+
+### 9. Public registry, no token
+GET {{baseUrl}}/api/v1/certification/public/registry?q=RadioAssist
+
+###
+GET {{baseUrl}}/api/v1/certification/public/registry/ai-7f3a21
+
+### 10. Decision history as the owner (no committee uid)
+GET {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/decisions
+Authorization: Bearer {{researcherToken}}
+
+### 11. M2 — S3 reports a serious incident (202 {reference_s2})
+POST {{baseUrl}}/api/v1/certification/incidents
+Authorization: Bearer {{s3Token}}
+Idempotency-Key: INC-2026-0590
+Content-Type: application/json
+
+{
+  "incident_id": "INC-2026-0590",
+  "ia_id": "ai-7f3a21",
+  "certificat_id": "{{certificateNumber}}",
+  "classe_risque": "ELEVE",
+  "gravite": "GRAVE",
+  "etablissement_id": "CHU_TETOUAN",
+  "date_qualification": "2026-12-03T10:40:00Z",
+  "resume": "3 tumeurs confirmées non détectées au CHU de Tétouan"
+}
+
+### 12. Same notification again: same reference_s2, nothing duplicated
+POST {{baseUrl}}/api/v1/certification/incidents
+Authorization: Bearer {{s3Token}}
+Idempotency-Key: INC-2026-0590
+Content-Type: application/json
+
+{
+  "incident_id": "INC-2026-0590",
+  "ia_id": "ai-7f3a21",
+  "certificat_id": "{{certificateNumber}}",
+  "classe_risque": "ELEVE",
+  "gravite": "GRAVE",
+  "etablissement_id": "CHU_TETOUAN",
+  "date_qualification": "2026-12-03T10:40:00Z",
+  "resume": "3 tumeurs confirmées non détectées au CHU de Tétouan"
+}
+
+### 13. Committee: open suspension cases
+GET {{baseUrl}}/api/v1/certification/suspension-cases?status=OPEN
+Authorization: Bearer {{committeeToken}}
+
+> {% client.global.set("caseId", response.body.content[0].id); %}
+
+### 14. Case detail (incident + delivery of EN_EXAMEN to S3, sent by the outbox within ~10 s)
+GET {{baseUrl}}/api/v1/certification/suspension-cases/{{caseId}}
+Authorization: Bearer {{committeeToken}}
+
+### 15. Committee confirms the suspension: registry SUSPENDED, SUSPENDU sent to S3
+POST {{baseUrl}}/api/v1/certification/suspension-cases/{{caseId}}/resolution
+Authorization: Bearer {{committeeToken}}
+Content-Type: application/json
+
+{ "outcome": "CONFIRMED", "justification": "Défaut de détection confirmé ; nouvelle évaluation exigée." }
+
+### 16. The public registry shows the suspension
+GET {{baseUrl}}/api/v1/certification/public/registry/ai-7f3a21
+
+### 17. Manual re-certification (the way out of a suspension): new dossier IN_EVALUATION
+POST {{baseUrl}}/api/v1/certification/registry/ai-7f3a21/recertification
+Authorization: Bearer {{agentToken}}
+
+### 18. Indicators (agency)
+GET {{baseUrl}}/api/v1/certification/indicators
+Authorization: Bearer {{agentToken}}
+
+### 19. Supervision for the Health Data Hub (scope stats.read)
+GET {{baseUrl}}/api/v1/certification/stats
+Authorization: Bearer {{hubToken}}
+
+### 20. What S3 received (WireMock journal)
+GET http://localhost:8081/__admin/requests?limit=10
+
+### --- Option B (automated evaluation) on a LOW-risk AI ---
+
+### B1. Open a dossier for ai-low01 and drive it to IN_EVALUATION with s2-handover.http steps 4-15, then:
+PUT {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/prediction-endpoint
+Authorization: Bearer {{researcherToken}}
+Content-Type: application/json
+
+{ "url": "http://ai-grc-stub:8080/predict/always-positive", "apiKey": "demo-key" }
+
+### B2. AUTOMATED evaluation (202 RUNNING, runs in the background)
+POST {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/evaluations
+Authorization: Bearer {{agentToken}}
+Content-Type: application/json
+
+{ "mode": "AUTOMATED", "testSetId": "{{testSetId}}" }
+
+> {% client.global.set("autoEvaluationId", response.body.id); %}
+
+### B3. Follow the run (COMPLETED with metrics, bias, robustness, or FAILED with a reason)
+GET {{baseUrl}}/api/v1/certification/evaluations/{{autoEvaluationId}}
+Authorization: Bearer {{agentToken}}
+
+### --- Negative checks ---
+
+### M2 with a user token -> 403
+POST {{baseUrl}}/api/v1/certification/incidents
+Authorization: Bearer {{agentToken}}
+Idempotency-Key: INC-X
+Content-Type: application/json
+
+{ "incident_id": "INC-X", "ia_id": "ai-7f3a21", "gravite": "GRAVE", "date_qualification": "2026-12-03T10:40:00Z" }
+
+### Supervision without the scope -> 403
+GET {{baseUrl}}/api/v1/certification/stats
+Authorization: Bearer {{s3Token}}
+
+### Prediction endpoint inside the network -> 422 PREDICTION_ENDPOINT_INVALID
+PUT {{baseUrl}}/api/v1/certification/dossiers/{{dossierId}}/prediction-endpoint
+Authorization: Bearer {{researcherToken}}
+Content-Type: application/json
+
+{ "url": "https://169.254.169.254/latest/meta-data" }

@@ -1,4 +1,4 @@
-# service-registry (Eureka) as deployed on the Proxmox host 192.168.1.10 (next to the api-gateway).
+# service-registry (Eureka) as deployed on the control-plane LXC 172.16.1.241.
 #   cp .env.example .env    # then adjust the values
 #   docker compose up -d --build
 # See DEPLOYMENT.md. Start it FIRST: ms-identite-ins and the api-gateway register here.

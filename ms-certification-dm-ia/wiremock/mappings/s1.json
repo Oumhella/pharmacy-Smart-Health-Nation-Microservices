@@ -1,0 +1,59 @@
+{
+  "mappings": [
+    {
+      "request": { "method": "GET", "urlPath": "/api/v1/ai-grc/ai-systems/ai-7f3a21" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "aiId": "ai-7f3a21", "name": "RadioAssist", "version": "1.2.0", "organization": "Lab X",
+          "publicSector": true, "riskClass": "HIGH", "status": "REGISTERED",
+          "certificationRequired": true, "ownerUid": "u-1042" }
+      }
+    },
+    {
+      "request": { "method": "GET", "urlPath": "/api/v1/ai-grc/ai-systems/ai-low01" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "aiId": "ai-low01", "name": "TriageHelper", "version": "2.0.1", "organization": "Lab Y",
+          "publicSector": false, "riskClass": "LOW", "status": "REGISTERED",
+          "certificationRequired": false, "ownerUid": "u-1042" }
+      }
+    },
+    {
+      "request": { "method": "GET", "urlPath": "/api/v1/ai-grc/ai-systems/ai-other01" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "aiId": "ai-other01", "name": "SomeoneElsesAI", "version": "1.0.0", "organization": "Lab Z",
+          "publicSector": true, "riskClass": "MEDIUM", "status": "REGISTERED",
+          "certificationRequired": false, "ownerUid": "u-2000" }
+      }
+    },
+    {
+      "request": { "method": "GET", "urlPath": "/api/v1/ai-grc/ai-systems/ai-draft01" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "aiId": "ai-draft01", "name": "NotYetRegistered", "version": "0.1.0", "organization": "Lab X",
+          "publicSector": false, "riskClass": null, "status": "SUBMITTED",
+          "certificationRequired": false, "ownerUid": "u-1042" }
+      }
+    },
+    {
+      "request": { "method": "GET", "urlPath": "/api/v1/ai-grc/ai-systems/ai-down" },
+      "response": { "status": 503 }
+    },
+    {
+      "request": { "method": "GET", "urlPath": "/api/v1/ai-grc/ai-systems/ai-slow" },
+      "response": {
+        "status": 200,
+        "fixedDelayMilliseconds": 5000,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "aiId": "ai-slow", "name": "Slow", "version": "1.0.0", "organization": "Lab X",
+          "publicSector": false, "riskClass": "LOW", "status": "REGISTERED",
+          "certificationRequired": false, "ownerUid": "u-1042" }
+      }
+    }
+  ]
+}

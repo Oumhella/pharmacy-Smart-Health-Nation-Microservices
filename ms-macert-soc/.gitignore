@@ -1,0 +1,6 @@
+# Pièces jointes stockées hors base en local (macert.metier.dossier-pieces-jointes, §9.8) : jamais dans Git
+data/
+
+# Cours du module et rapport final : remis à part, pas dans le dépôt
+/Cours/
+/rapport/

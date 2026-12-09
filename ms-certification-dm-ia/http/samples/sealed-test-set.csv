@@ -1,0 +1,4 @@
+id,age,sex,region,label
+r1,54,F,Tanger-Tetouan,positive
+r2,63,M,Casablanca-Settat,negative
+r3,41,F,Rabat-Sale-Kenitra,positive

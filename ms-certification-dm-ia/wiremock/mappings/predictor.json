@@ -1,0 +1,13 @@
+{
+  "mappings": [
+    {
+      "request": { "method": "POST", "urlPath": "/predict/always-positive" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "body": "{\"predictions\":[{{#each (jsonPath request.body '$.records') as |r|}}{\"id\":\"{{r.id}}\",\"label\":\"positive\",\"score\":0.9}{{#unless @last}},{{/unless}}{{/each}}]}",
+        "transformers": ["response-template"]
+      }
+    }
+  ]
+}

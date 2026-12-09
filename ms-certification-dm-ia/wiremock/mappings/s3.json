@@ -1,0 +1,19 @@
+{
+  "mappings": [
+    {
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/api/v1/macert/incidents/[^/]+/decisions-s2",
+        "headers": {
+          "Authorization": { "matches": "Bearer .+" },
+          "Idempotency-Key": { "matches": ".+" }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "numero": "stub", "decision_s2": "accepted" }
+      }
+    }
+  ]
+}

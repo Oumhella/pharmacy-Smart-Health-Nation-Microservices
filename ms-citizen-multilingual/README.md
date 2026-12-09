@@ -27,9 +27,18 @@ py -3.13 -m venv .venv
 
 Sans `DATABASE_URL`, le service utilise des stores mémoire : tests et démo
 fonctionnent hors ligne. Documentation OpenAPI : `http://localhost:8005/docs`.
-Portail frontend : `http://localhost:5173`. Au démarrage, le log indique le
+Portail frontend Docker : `http://localhost`. En développement Vite, le port
+est configurable avec `CITIZEN_FRONTEND_PORT` (80 par défaut). Au démarrage, le log indique le
 stockage retenu (`storage: in-memory` ou `storage: PostgreSQL ...`, sans mot de
 passe).
+
+## Connexion déléguée à G1
+
+Le bouton « Se connecter » redirige vers le frontend d'authentification G1
+(`VITE_G1_PORTAL_URL`). G1 possède le callback OAuth2/PKCE, les tokens, le
+refresh, la déconnexion et la redirection vers l'espace correspondant aux rôles.
+Le Citizen Layer ne reçoit donc aucun callback et ne stocke aucun token de
+connexion.
 
 ### Démo sans Groq (mode local)
 

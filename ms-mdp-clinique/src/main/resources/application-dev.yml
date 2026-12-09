@@ -1,0 +1,11 @@
+mdp:
+  seed:
+    enabled: true
+  dev:
+    token-mint:
+      # Local curl testing only: any caller can mint any role, and ms-identite-ins tokens are rejected.
+      enabled: ${MDP_DEV_TOKEN_MINT_ENABLED:true}
+
+logging:
+  level:
+    com.g4.msmdpclinique: DEBUG

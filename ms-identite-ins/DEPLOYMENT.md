@@ -4,9 +4,9 @@ The identity service of the platform: the OAuth2 authorization server that issue
 
 | | |
 |---|---|
-| Proxmox host | `192.168.1.11` (the README also places G1's ms-facturation-amo and ms-ia-fraude on this host) |
+| Host | LXC `172.16.1.243` on node Control (control plane of the shared deployment plan; G1's ms-facturation-amo and ms-ia-fraude run on G1's LXC `172.16.1.221`) |
 | Containers | `ms-identite-ins` (port **8001**) and `ms-identite-ins-mysql` (internal, not exposed) |
-| Depends on | MySQL (its own container), service-registry (`192.168.1.10:8761`) |
+| Depends on | MySQL (its own container), service-registry (`172.16.1.241:8761`) |
 | Used by | api-gateway (routes and public keys), every service validating tokens (`/oauth2/jwks`) |
 | Data | MySQL volume `identity-mysql-data` (accounts, OAuth2 clients and authorizations, sessions, MPI) and the **signing keystore** `secrets/identity-signing.p12`. **Back both up.** |
 
@@ -16,9 +16,9 @@ Platform start order: service-registry → **ms-identite-ins** → api-gateway �
 
 1. A VM or LXC container (Debian 12 / Ubuntu 22.04+) with at least **2 GB RAM** for this service and MySQL, plus whatever the other services on this host need. For **LXC**, run `pct set <vmid> -features nesting=1,keyctl=1` on the node first.
 2. Docker Engine with Compose 2.24 or newer: `curl -fsSL https://get.docker.com | sh`.
-3. Static IP `192.168.1.11`.
+3. Static IP `172.16.1.243`.
 4. **Firewall:**
-   - **8001:** reachable from the gateway (`192.168.1.10`) and from every service host, which download the public keys at `/oauth2/jwks`.
+   - **8001:** reachable from the gateway (`172.16.1.242`) and from every service host, which download the public keys at `/oauth2/jwks`.
    - **3306:** bound to `127.0.0.1` by the compose file, never exposed.
 5. Get the code:
    ```bash
@@ -53,15 +53,15 @@ nano .env          # replace every CHANGE ME; random values: openssl rand -base6
 | Variable | Deployment value | Why |
 |---|---|---|
 | `SPRING_PROFILES_ACTIVE` | *(empty)* | Production settings: real keystore required, no demo data, OTP codes not logged. |
-| `IDENTITY_ISSUER` | `http://192.168.1.10:8080` | The platform's public URL, which is the gateway. It becomes the `iss` claim and the base of `/.well-known/openid-configuration`. **The same value must be set in api-gateway** and in every service validating tokens. |
+| `IDENTITY_ISSUER` | `http://172.16.1.242:8080` | The platform's public URL, which is the gateway. It becomes the `iss` claim and the base of `/.well-known/openid-configuration`. **The same value must be set in api-gateway** and in every service validating tokens. |
 | `JWT_AUDIENCE` | `platform-api` | `aud` of the tokens (checked by the gateway and the services). |
 | `JWT_KEYSTORE_PASSWORD`, `JWT_KEY_ALIAS`, `JWT_KEY_ID` | password from section 2, `identity-signing`, e.g. `identity-2026-12` | Opening the keystore; `JWT_KEY_ID` is the `kid` published in the JWKS. |
-| `EUREKA_URL` | `http://192.168.1.10:8761/eureka/` | Registration in the registry. |
-| `EUREKA_INSTANCE_IP_ADDRESS` | `192.168.1.11` | **Required in Docker:** the address the gateway uses to reach this service. Without it Eureka gets the container's `172.x` IP and the gateway answers 503. |
+| `EUREKA_URL` | `http://172.16.1.241:8761/eureka/` | Registration in the registry. |
+| `EUREKA_INSTANCE_IP_ADDRESS` | `172.16.1.243` | **Required in Docker:** the address the gateway uses to reach this service. Without it Eureka gets the container's `172.x` IP and the gateway answers 503. |
 | `MYSQL_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `MYSQL_ROOT_PASSWORD` | `identity_db`, `identity`, random, random | Used both to create the MySQL container and by the service. |
 | `SEED_CLIENTS` | `true` | Creates the two OAuth2 clients at first start. With `true`, the four values below are **mandatory**: startup fails if one is missing. |
 | `DEV_CLIENT_ID`, `DEV_CLIENT_SECRET` | `platform-dev-client`, random | The frontend's client (authorization code + PKCE). Give the secret to the frontend team. |
-| `DEV_CLIENT_REDIRECT_URI` | the frontend's callback, e.g. `http://192.168.1.10:5173/callback` | Must exactly match the `redirect_uri` the frontend sends. |
+| `DEV_CLIENT_REDIRECT_URI` | the frontend's callback, e.g. `http://172.16.1.221:5173/callback` | Must exactly match the `redirect_uri` the frontend sends. |
 | `DEV_BACKOFFICE_CLIENT_ID`, `DEV_BACKOFFICE_CLIENT_SECRET` | `platform-backoffice`, random | Machine client with the `comptes.gestion` scope (account management by scripts / services). |
 | `ENTREPOT_CLIENT_SECRET` | random, or empty to skip | Creates client `entrepot-omop` (scope `stats.read`) for the G3 data warehouse. Send the id and secret to G3 privately. |
 | `DPI_INGEST_CLIENT_SECRET` | random, or empty to skip | Creates client `dpi-ingest` (scope `entrepot.ingest`) for the G4 DPI, which pushes records to the warehouse. Send the id and secret to G4 privately. |
@@ -69,9 +69,9 @@ nano .env          # replace every CHANGE ME; random values: openssl rand -base6
 | `MACERT_SOC_CLIENT_SECRET` | random, or empty to skip | Creates client `ms-macert-soc` (scope `comptes.lecture`, read-only access to professional accounts) for S3. Send the secret to S3's team privately. |
 | `CERTIFICATION_DM_IA_CLIENT_SECRET` | random, or empty to skip | Creates client `ms-certification-dm-ia` (no scope) that S2 uses to send committee decisions to S3. Send the secret to **S2's** team privately. |
 | `IDENTITE_INS_CLIENT_SECRET`, `IA_FRAUDE_CLIENT_SECRET`, `CITIZEN_MULTILINGUAL_CLIENT_SECRET`, `PHARMACY_SENTINEL_SERVICE_CLIENT_SECRET`, `HEALTH_DATA_EXCHANGE_CLIENT_SECRET` | random, or empty to skip | Create the S3 alert-source clients `ms-identite-ins`, `ms-ia-fraude`, `ms-citizen-multilingual`, `ms-pharmacy-sentinel`, `ms-health-data-exchange` (no scope). Set one only when that service is ready to send alerts; send each secret to the team that owns the service. |
-| `SENTINEL_REDIRECT_URIS` | Pharmacy Sentinel's callback on the server, or empty to skip | Creates the public login client `pharmacy-sentinel` (PKCE, no secret). Add Sentinel's origin to the gateway's `CORS_ALLOWED_ORIGINS` too. |
+| `SENTINEL_REDIRECT_URIS` | Pharmacy Sentinel's callback on the server, or empty to skip | Creates the public login client `pharmacy-sentinel` (PKCE, no secret). Add Sentinel's origin to the gateway's `CORS_ALLOWED_ORIGINS` too. Also set `SENTINEL_POST_LOGOUT_REDIRECT_URIS` to its home page (`http://<host>:5173/`). |
 | `G1_PORTAL_REDIRECT_URIS` | The G1 frontends' callbacks on the server (`http://<selector>/auth/callback`, …), or empty to skip | Creates the public login client `g1-portal` (PKCE, no secret). Add the frontends' origins to the gateway's `CORS_ALLOWED_ORIGINS` too. |
-| `G1_PORTAL_POST_LOGOUT_REDIRECT_URIS` | The selector's home page, e.g. `http://192.168.1.10:5174/` | Where the browser returns after logout (`/connect/logout`); must match exactly. |
+| `G1_PORTAL_POST_LOGOUT_REDIRECT_URIS` | The selector's home page, e.g. `http://172.16.1.221:5174/` | Where the browser returns after logout (`/connect/logout`); must match exactly. |
 | `SUPERVISION_REDIRECT_URIS` | The supervision dashboard's callback on the server, or empty to skip | Creates the public login client `supervision-dashboard` (PKCE, no secret). Add its origin to the gateway's `CORS_ALLOWED_ORIGINS` too. Also set `SUPERVISION_POST_LOGOUT_REDIRECT_URIS` to its home page (`http://<host>:5175/`): the dashboard uses `/connect/logout`. |
 | `MACERT_FRONT_REDIRECT_URIS` | S3's frontend callback on the server, or empty to skip | Creates the public login client `macert-soc` (PKCE, no secret). Add its origin to the gateway's `CORS_ALLOWED_ORIGINS` too. |
 | `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` | your admin e-mail, 12+ characters | The first administrator, created at first start only (e-mail + password login). |
@@ -88,7 +88,7 @@ The compose file sets the database URL (`jdbc:mysql://mysql:3306/...`) and `JWT_
 
 ## 4. Build and start
 
-Start the registry on `192.168.1.10` first, then:
+Start the registry on `172.16.1.241` first, then:
 
 ```bash
 docker compose up -d --build
@@ -114,19 +114,19 @@ docker compose exec -T mysql sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$
 
 ```bash
 docker compose ps                                                     # both containers healthy
-curl -s http://192.168.1.11:8001/actuator/health                      # {"status":"UP"}
-curl -s http://192.168.1.11:8001/oauth2/jwks                          # one RSA key, kid = JWT_KEY_ID
-curl -s http://192.168.1.10:8080/.well-known/openid-configuration | grep -o '"issuer":"[^"]*"'
-#   -> "issuer":"http://192.168.1.10:8080"  (through the gateway, once it runs)
+curl -s http://172.16.1.243:8001/actuator/health                      # {"status":"UP"}
+curl -s http://172.16.1.243:8001/oauth2/jwks                          # one RSA key, kid = JWT_KEY_ID
+curl -s http://172.16.1.242:8080/.well-known/openid-configuration | grep -o '"issuer":"[^"]*"'
+#   -> "issuer":"http://172.16.1.242:8080"  (through the gateway, once it runs)
 
 # Back-office token through the gateway, then the account API
 TOKEN=$(curl -s -u platform-backoffice:<DEV_BACKOFFICE_CLIENT_SECRET> -d grant_type=client_credentials \
-  -d scope=comptes.gestion http://192.168.1.10:8080/oauth2/token | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
-curl -s -H "Authorization: Bearer $TOKEN" "http://192.168.1.10:8080/api/v1/ins/comptes/medecins?size=1"
+  -d scope=comptes.gestion http://172.16.1.242:8080/oauth2/token | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
+curl -s -H "Authorization: Bearer $TOKEN" "http://172.16.1.242:8080/api/v1/ins/comptes/medecins?size=1"
 ```
 
 Then log in through the browser:
-1. Open `http://192.168.1.10:8080/login`.
+1. Open `http://172.16.1.242:8080/login`.
 2. **Administrateur** → the `SUPER_ADMIN_EMAIL` / password; or create a médecin with a CIN and log in with that CIN.
 3. The code arrives by e-mail, or appears in `docker logs ms-identite-ins` with `OTP_LOG_CODES=true`.
 
@@ -159,11 +159,11 @@ Restore: `docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWO
 | Startup fails: no signing key / keystore cannot be opened | `secrets/identity-signing.p12` missing, wrong `JWT_KEYSTORE_PASSWORD`, or not readable (`chmod 644`). If the file was missing at the first `up`, Docker may have created a **directory** with that name: remove it and redo section 2. |
 | Startup fails on `identity.dev-client...` / `must not be blank` | `SEED_CLIENTS=true` without one of `DEV_CLIENT_SECRET`, `DEV_CLIENT_REDIRECT_URI`, `DEV_BACKOFFICE_CLIENT_SECRET`. |
 | `Communications link failure` at startup | MySQL not ready or wrong `DB_*` values; `docker compose ps mysql` must say healthy. |
-| Gateway answers `503` for `/api/v1/ins/**` | Not registered, or registered with a `172.x` address: set `EUREKA_INSTANCE_IP_ADDRESS=192.168.1.11`. |
+| Gateway answers `503` for `/api/v1/ins/**` | Not registered, or registered with a `172.x` address: set `EUREKA_INSTANCE_IP_ADDRESS=172.16.1.243`. |
 | Tokens rejected (`401`) by the gateway or services | `IDENTITY_ISSUER` differs between services, or the key changed. |
 | `redirect_uri` error on login | `DEV_CLIENT_REDIRECT_URI` doesn't match exactly (scheme, host, port, path) what the frontend sends. |
 | Users never receive the code | SMTP settings (the log shows `One-time password could not be sent`), or for a demo `OTP_LOG_CODES=true`. |
-| Login page reached at `192.168.1.11:8001` instead of the gateway | `GATEWAY_TRUSTED_PROXIES` on the gateway (see api-gateway DEPLOYMENT.md, section 4). |
+| Login page reached at `172.16.1.243:8001` instead of the gateway | `GATEWAY_TRUSTED_PROXIES` on the gateway (see api-gateway DEPLOYMENT.md, section 4). |
 
 ## 8. Security notes
 

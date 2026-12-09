@@ -1,0 +1,64 @@
+{
+  "service": "ms-ai-grc",
+  "group": "G4",
+  "basePath": "/api/v1/ai-grc",
+  "authentication": {
+    "scheme": "Bearer JWT",
+    "issuer": "ms-identite-ins (G1)",
+    "audience": "platform-api",
+    "forwardCallerToken": true,
+    "roles": ["CHERCHEUR", "AGENT_AGENCE"],
+    "ownership": "A CHERCHEUR can read only declarations whose ownerUid equals the token uid; other owners receive 404. AGENT_AGENCE can read all declarations."
+  },
+  "s2Lookup": {
+    "method": "GET",
+    "path": "/api/v1/ai-grc/ai-systems/{aiId}",
+    "purpose": "S2 reads the declaration profile and validated risk class when opening a certification dossier and when an evaluator takes it over. S2 never writes to S1.",
+    "caller": "The researcher or evaluator's own JWT, forwarded unchanged by S2.",
+    "timeoutSeconds": 3,
+    "retryCount": 1,
+    "successStatus": 200,
+    "response": {
+      "aiId": "8d1f0000-0000-4000-8000-000000000001",
+      "name": "RadioAssist",
+      "version": "1.2.0",
+      "organization": "Example Lab",
+      "publicSector": true,
+      "riskClass": "HIGH",
+      "status": "REGISTERED",
+      "certificationRequired": true,
+      "ownerUid": "42"
+    },
+    "fields": {
+      "aiId": "Stable UUID of this declaration and the S2 dossier's AI reference.",
+      "version": "Free-text version. A new AI version is a new declaration with a new aiId.",
+      "riskClass": "Validated class LOW, MEDIUM, or HIGH; null until an AGENT_AGENCE validates it. Automatic pre-classification is never exposed.",
+      "status": "SUBMITTED, INCOMPLETE, ABANDONED, PRE_CLASSIFIED, ASSIGNED, CLASSIFIED, IMPACT_ANALYSIS, REQUIREMENTS_REVIEW, REJECTED, or REGISTERED.",
+      "certificationRequired": "True for a validated HIGH class; S2 certification invitation is issued after registry publication for every risk class per the latest project alignment.",
+      "ownerUid": "G1 uid claim of the researcher who owns the declaration."
+    },
+    "s2Rules": [
+      "Open a dossier only when status is REGISTERED; otherwise S2 returns AI_NOT_REGISTERED.",
+      "Keep an audit copy of aiId, riskClass, name, organization, and version.",
+      "Map riskClassValidated to riskClass != null.",
+      "Do not call an alternate /api/v1/ais/{aiId} path unless the S1 owner agrees to an alias."
+    ],
+    "errors": {
+      "401": "UNAUTHENTICATED: missing or invalid token.",
+      "403": "FORBIDDEN: caller role is not permitted.",
+      "404": "AI_SYSTEM_NOT_FOUND: id does not exist or a researcher does not own it."
+    }
+  },
+  "researcherDashboard": {
+    "method": "GET",
+    "path": "/api/v1/ai-grc/ai-systems?owner=me&page=0&size=20",
+    "caller": "Researcher's own JWT; researcher uid is shared across platform services.",
+    "purpose": "Group A dashboard lists declarations owned by the authenticated researcher."
+  },
+  "platformRules": [
+    "S1 handles no patient data.",
+    "S1 makes no calls to S2, S3, S4, Kafka, CNDP, or other external URLs.",
+    "All timestamps are ISO-8601 UTC. Pagination is zero-based, default size 20, maximum size 100.",
+    "Errors use the common JSON error response and include X-Correlation-ID."
+  ]
+}

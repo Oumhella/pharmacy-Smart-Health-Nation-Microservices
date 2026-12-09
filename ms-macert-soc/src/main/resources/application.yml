@@ -1,0 +1,111 @@
+# =====================================================================
+# ms-macert-soc (S3 · maCERT-Santé & SOC, groupe G4)
+# Toutes les valeurs se surchargent par variables d'environnement (§17.2 du document v2.2).
+# Les réglages propres au développement sont dans application-dev.yml.
+# =====================================================================
+
+server:
+  port: ${SERVER_PORT:8011}
+
+spring:
+  servlet:
+    multipart:
+      max-file-size: 20MB                    # §9.8 : 20 Mo par pièce jointe
+      max-request-size: 21MB
+
+  application:
+    name: ms-macert-soc                      # nom Eureka : MS-MACERT-SOC
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/macert_soc}
+    username: ${DB_USERNAME}                 # §16 : identifiants par variables d'environnement uniquement
+    password: ${DB_PASSWORD}                 # (valeurs de développement : application-dev.yml)
+
+  jpa:
+    hibernate:
+      ddl-auto: validate                     # le schéma appartient à Flyway (T2)
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  jackson:
+    # §8.3 : noms en snake_case, champs inconnus refusés (400), dates ISO 8601 UTC, énumérations exactes.
+    property-naming-strategy: SNAKE_CASE
+    deserialization:
+      fail-on-unknown-properties: true
+      fail-on-null-for-primitives: true
+    serialization:
+      write-dates-as-timestamps: false
+    time-zone: UTC
+
+  data:
+    web:
+      pageable:
+        default-page-size: 20
+        max-page-size: 100
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # S3 revérifie le jeton même s'il a déjà été vérifié par la gateway (§8.1, zéro confiance).
+          jwk-set-uri: ${IDENTITY_JWK_SET_URI:http://localhost:8001/oauth2/jwks}
+          issuer-uri: ${IDENTITY_ISSUER:http://localhost:8001}
+          audiences: ${JWT_AUDIENCE:platform-api}
+
+macert:
+  delai-qualification: ${MACERT_DELAI_QUALIFICATION:PT4H}
+  delai-qualification-critique: ${MACERT_DELAI_QUALIFICATION_CRITIQUE:PT30M}
+  regroupement-fenetre: ${MACERT_REGROUPEMENT_FENETRE:PT2H}
+  sources-autorisees: ${MACERT_SOURCES_AUTORISEES:ms-identite-ins,ms-ia-fraude,ms-mdp-clinique}   # G1 et G4 seulement (V5)
+  m4:
+    periode-max: ${MACERT_M4_PERIODE_MAX:P31D}
+    timeout: ${MACERT_M4_TIMEOUT:3s}
+  stubs-enabled: ${MACERT_STUBS_ENABLED:false}
+  client:
+    id: ${MACERT_CLIENT_ID:ms-macert-soc}
+    secret: ${MACERT_CLIENT_SECRET:}         # fourni par G1, jamais dans Git
+    scope-comptes: ${MACERT_SCOPE_COMPTES:comptes.lecture}   # scope G1 de lecture seule des GET /api/v1/ins/comptes/*
+  services:
+    identity-base-url: ${IDENTITY_BASE_URL:${IDENTITY_ISSUER:http://localhost:8001}}   # G1 joignable (jeton système, comptes)
+    s1-base-url: ${S1_BASE_URL:http://localhost:8009}
+    s2-base-url: ${S2_BASE_URL:http://localhost:8010}
+    s4-base-url: ${S4_BASE_URL:http://localhost:8012}
+  metier:
+    dossier-pieces-jointes: ${MACERT_DOSSIER_PIECES_JOINTES:./data/pieces-jointes}   # stockage hors base (§9.8)
+    taches-planifiees: ${MACERT_TACHES_PLANIFIEES:true}   # retards F5 et envoi M2
+    cache-stats: PT5M                        # GET /stats (§9.9)
+    cache-comptes: PT5M                      # liste des analystes lue chez G1 (D23)
+    conservation-cron: ${MACERT_CONSERVATION_CRON:0 0 3 * * *}   # §16 : purge 5 ans / 1 an (T34), chaque nuit
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /docs                              # §17.3 : documentation interactive
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  pattern:
+    # Corrélation (§8.2) : l'identifiant est placé dans le MDC par le filtre de T4.
+    correlation: "[%X{correlationId:-}] "
+  level:
+    root: INFO

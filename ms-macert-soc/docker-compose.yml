@@ -1,0 +1,61 @@
+# Infrastructure locale de ms-macert-soc (S3 · MA-CERT SOC) : PostgreSQL 16 seulement.
+# S3 n'utilise pas Kafka (contrat, décision D1) : tous ses échanges passent en REST par l'api-gateway.
+#
+#   docker compose up -d                  # démarre PostgreSQL ; lancer ensuite le service avec ./mvnw spring-boot:run
+#   docker compose --profile app up -d    # démarre aussi le service lui-même dans un conteneur (port 8011)
+#   docker compose down                   # arrête (ajouter -v pour effacer les données)
+#
+# Les identifiants ci-dessous sont des valeurs de DÉVELOPPEMENT LOCAL uniquement ; les surcharger avec un .env ou le shell.
+# Si le port 5432 est déjà pris (ms-facturation-amo, data-hub-postgres…), définir POSTGRES_HOST_PORT=5433
+# et lancer le service avec DB_URL=jdbc:postgresql://localhost:5433/macert_soc.
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: ms-macert-soc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-macert_soc}
+      POSTGRES_USER: ${DB_USERNAME:-macert}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-macert}
+      TZ: UTC
+    ports:
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - macert-soc-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # Le service lui-même (facultatif). G1 (8001) et Eureka (8761) tournent sur la machine hôte.
+  # IDENTITY_ISSUER reste http://localhost:8001 : c'est la valeur « iss » écrite par G1 dans les jetons ;
+  # seules les clés publiques (JWKS) sont lues via host.docker.internal.
+  ms-macert-soc:
+    build: .
+    container_name: ms-macert-soc
+    profiles: ["app"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${SERVER_PORT:-8011}:8011"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-macert_soc}
+      DB_USERNAME: ${DB_USERNAME:-macert}
+      DB_PASSWORD: ${DB_PASSWORD:-macert}
+      IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8001/oauth2/jwks}
+      IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://localhost:8001}
+      IDENTITY_BASE_URL: ${IDENTITY_BASE_URL:-http://host.docker.internal:8001}
+      EUREKA_URL: ${EUREKA_URL:-http://host.docker.internal:8761/eureka/}
+      MACERT_CLIENT_SECRET: ${MACERT_CLIENT_SECRET:-}
+      MACERT_SCOPE_COMPTES: ${MACERT_SCOPE_COMPTES:-comptes.lecture}
+      MACERT_STUBS_ENABLED: ${MACERT_STUBS_ENABLED:-true}
+
+volumes:
+  macert-soc-postgres-data:

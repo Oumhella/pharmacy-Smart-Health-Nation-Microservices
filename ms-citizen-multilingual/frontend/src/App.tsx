@@ -278,6 +278,7 @@ type Copy = {
   errorEmpty: string; errorTooLong: string; errorUnavailable: string; errorTimeout: string;
   clearConversation: string; sessionExpired: string; alertsEmpty: string; alertsEmptyText: string;
   suggestions: string[];
+  login: string;
   footerSources: string;
 };
 
@@ -312,7 +313,7 @@ const translations: Record<Language, Copy> = {
     clearConversation: "Effacer la conversation", sessionExpired: "Conversation effacée après 15 minutes d'inactivité.",
     alertsEmpty: "Aucune alerte à afficher", alertsEmptyText: "Le portail n'affiche que les alertes validées qu'il a réellement reçues. Il ne reçoit pas encore de flux direct de Pharmacy Sentinel : une page vide ne permet donc pas de conclure qu'il n'y a aucune alerte.",
     suggestions: ["Comment fonctionnent les alertes ?", "Comment m'abonner aux alertes ?", "À quoi sert la page Pharmacies ?"],
-    footerSources: "Information publique · Sources validées"
+    login: "Se connecter", footerSources: "Information publique · Sources validées"
   },
   ar: {
     home: "الرئيسية", alerts: "التنبيهات", pharmacies: "الصيدليات", heroEyebrow: "بوابة المواطن متعددة اللغات", brandTagline: "بوابة المواطن · المغرب 2030",
@@ -344,7 +345,7 @@ const translations: Record<Language, Copy> = {
     clearConversation: "مسح المحادثة", sessionExpired: "تم مسح المحادثة بعد 15 دقيقة من عدم النشاط.",
     alertsEmpty: "لا توجد تنبيهات للعرض", alertsEmptyText: "لا تعرض البوابة إلا التنبيهات المصادق عليها والتي وصلتها فعلا. لا تتلقى البوابة بعد تدفقا مباشرا من Pharmacy Sentinel: الصفحة الفارغة لا تثبت عدم وجود أي تنبيه.",
     suggestions: ["كيف تعمل التنبيهات؟", "كيف أشترك في التنبيهات؟", "ما فائدة صفحة الصيدليات؟"],
-    footerSources: "معلومات عمومية · مصادر موثوقة"
+    login: "تسجيل الدخول", footerSources: "معلومات عمومية · مصادر موثوقة"
   },
   darija: {
     home: "الرئيسية", alerts: "التنبيهات", pharmacies: "الصيدليات", heroEyebrow: "بوابة المواطن بلغات مختلفة", brandTagline: "بوابة المواطن · المغرب 2030",
@@ -376,7 +377,7 @@ const translations: Record<Language, Copy> = {
     clearConversation: "مسح المحادثة", sessionExpired: "تمسحات المحادثة من بعد 15 دقيقة بلا نشاط.",
     alertsEmpty: "ما كايناش تنبيهات للعرض", alertsEmptyText: "البوابة كتعرض غير التنبيهات المصادق عليها واللي توصلتها بصح. مازال ما كتوصلها حتى تدفق مباشر من Pharmacy Sentinel: الصفحة الخاوية ما كتثبتش بلي ما كاين حتى تنبيه.",
     suggestions: ["كيفاش خدامين التنبيهات؟", "كيفاش نشترك فالتنبيهات؟", "شنو فايدة صفحة الصيدليات؟"],
-    footerSources: "معلومات عمومية · مصادر موثوقة"
+    login: "دخل", footerSources: "معلومات عمومية · مصادر موثوقة"
   },
   zgh: {
     home: "ⴰⵙⵏⵓⴱⴳ", alerts: "ⵉⵙⵍⴰⵏ", pharmacies: "ⵜⵉⵎⵙⵙⵉⵔⵉⵏ", heroEyebrow: "ⴰⵙⵏⵓⴱⴳ ⵏ ⵓⵎⵙⵙⵏ ⵙ ⵜⵏⵉⵍⴰ", brandTagline: "Portail citoyen · Maroc 2030",
@@ -408,7 +409,7 @@ const translations: Record<Language, Copy> = {
     clearConversation: "ⵙⴼⴽ ⴰⵎⵙⴰⵡⴰⵍ", sessionExpired: "ⵉⵜⵜⵡⴰⵙⴼⴽ ⵓⵎⵙⴰⵡⴰⵍ ⴷⴼⴼⵉⵔ 15 ⵜⵉⵙⵉⵏⵉⵏ ⴷⴷⴰⵡⵏ.",
     alertsEmpty: "ⵓⵔ ⵍⵍⵉⵏ ⵉⵙⵍⴰⵏ ⵉⵜⵜⵡⴰⵙⵙⵏⴰⵏ", alertsEmptyText: "ⴰⵙⵏⵓⴱⴳ ⵉⵙⵙⵏ ⵖⴰⵙ ⵉⵙⵍⴰⵏ ⵉⵜⵜⵡⴰⵙⵙⵏⵔⴰⵏ ⵉⴷⴷⵔⵏ. ⵓⵔ ⵜⵉⵡⵉⵜ ⵜⴰⵙⵎⵉⵍⵜ ⵜⵓⵙⵔⵉⴷⵜ ⵙⴳ Pharmacy Sentinel: ⵜⴰⵙⵏⴰ ⵜⴰⵎⵙⵡⴰⵜⵜ ⵓⵔ ⵜⵙⵙⵏⴼⴰⵙ ⴽⵔⴰ ⵓⵙⵍⴰⵏ.",
     suggestions: ["ⵎⴰⵎⴽ ⴷⴷⵔⵏ ⵉⵙⵍⴰⵏ?", "ⵎⴰⵎⴽ ⴰⴷ ⵙⵙⵓⵜⵜⴳⵖ ⵉⵙⵍⴰⵏ?", "ⵎⴰⵎⴽ ⴰⴷ ⵙⵙⵏⵖ ⵜⵉⵎⵙⵙⵉⵔⵉⵏ?"],
-    footerSources: "ⵉⵙⵍⴰⵏ ⵉⵎⴰⵣⵉⵖⵏ · ⵉⵙⵏⴰⵙⵏ ⵉⵙⵙⵏⵔⴰⵏ"
+    login: "ⴽⵛⵎ", footerSources: "ⵉⵙⵍⴰⵏ ⵉⵎⴰⵣⵉⵖⵏ · ⵉⵙⵏⴰⵙⵏ ⵉⵙⵙⵏⵔⴰⵏ"
   }
 };
 
@@ -444,6 +445,7 @@ export default function App() {
     document.documentElement.lang = language === "darija" ? "ar-MA" : language;
     document.documentElement.dir = rtl ? "rtl" : "ltr";
   }, [language, rtl]);
+
 
   useEffect(() => {
     const el = topbarRef.current;
@@ -616,6 +618,11 @@ export default function App() {
   }
 
   function navigate(next: View) { setView(next); window.scrollTo({ top: 0, behavior: "smooth" }); }
+
+  function handleLogin() {
+    const g1PortalUrl = import.meta.env.VITE_G1_PORTAL_URL || "http://localhost:5174";
+    window.location.assign(g1PortalUrl);
+  }
   function openAction(action: string) {
     // The open assistant would overlay the page on narrow screens: close it so
     // the destination (list or form) stays reachable.
@@ -629,7 +636,7 @@ export default function App() {
   }
 
   return <main className="app" dir={rtl ? "rtl" : "ltr"}>
-    <header className="topbar" ref={topbarRef}><button className="brand" onClick={() => navigate("home")} aria-label="Maroc Smart Health Nation accueil"><img className="brand-logo" src={brandLogo} alt="Maroc Smart Health Nation" /><span className="brand-divider" aria-hidden="true" /><span className="brand-copy">{t.brandTagline}</span></button><nav className="desktop-nav" aria-label="Navigation principale"><button className={view === "home" ? "active" : ""} aria-current={view === "home" ? "page" : undefined} onClick={() => navigate("home")}>{t.home}</button><button className={view === "alerts" ? "active" : ""} aria-current={view === "alerts" ? "page" : undefined} onClick={() => navigate("alerts")}>{t.alerts}</button><button className={view === "pharmacies" ? "active" : ""} aria-current={view === "pharmacies" ? "page" : undefined} onClick={() => navigate("pharmacies")}>{t.pharmacies}</button></nav><select value={language} onChange={(event) => setLanguage(event.target.value as Language)} aria-label="Choisir la langue"><option value="fr">Français</option><option value="ar">العربية</option><option value="darija">Darija</option><option value="zgh">ⵜⴰⵎⴰⵣⵉⵖⵜ</option></select></header>
+    <header className="topbar" ref={topbarRef}><button className="brand" onClick={() => navigate("home")} aria-label="Maroc Smart Health Nation accueil"><img className="brand-logo" src={brandLogo} alt="Maroc Smart Health Nation" /><span className="brand-divider" aria-hidden="true" /><span className="brand-copy">{t.brandTagline}</span></button><nav className="desktop-nav" aria-label="Navigation principale"><button className={view === "home" ? "active" : ""} aria-current={view === "home" ? "page" : undefined} onClick={() => navigate("home")}>{t.home}</button><button className={view === "alerts" ? "active" : ""} aria-current={view === "alerts" ? "page" : undefined} onClick={() => navigate("alerts")}>{t.alerts}</button><button className={view === "pharmacies" ? "active" : ""} aria-current={view === "pharmacies" ? "page" : undefined} onClick={() => navigate("pharmacies")}>{t.pharmacies}</button></nav><select value={language} onChange={(event) => setLanguage(event.target.value as Language)} aria-label="Choisir la langue"><option value="fr">Français</option><option value="ar">العربية</option><option value="darija">Darija</option><option value="zgh">ⵜⴰⵎⴰⵣⵉⵖⵜ</option></select><button type="button" className="auth-button" onClick={handleLogin}>{t.login}</button></header>
     {view === "home" && <Home t={t} navigate={navigate} alerts={alerts} onOpenAssistant={() => setAssistantOpen(true)} />}
     {view === "alerts" && <Alerts t={t} language={language} alerts={alerts} token={token} zones={zones} focusSignal={subscriptionFocus} />}
     {view === "pharmacies" && <Pharmacies t={t} />}

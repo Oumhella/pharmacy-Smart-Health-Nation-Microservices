@@ -1,0 +1,178 @@
+# Local development stack for ms-mdp-clinique. Credentials below are dev-only.
+services:
+
+  mongo:
+    image: mongo:7
+    container_name: mdp-mongo
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mdp-mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mongo-express:
+    image: mongo-express:1.0
+    container_name: mdp-mongo-express
+    ports:
+      - "127.0.0.1:8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://mongo:27017/
+      ME_CONFIG_BASICAUTH: "true"
+      ME_CONFIG_BASICAUTH_USERNAME: ${ME_CONFIG_BASICAUTH_USERNAME:-admin}
+      ME_CONFIG_BASICAUTH_PASSWORD: ${ME_CONFIG_BASICAUTH_PASSWORD:-pass}
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  # Attached files (conventions.md §7). minio/minio can no longer be pulled, so this is Chainguard's build
+  # of its maintained MinIO fork, pinned by digest (publisher signature not verified). It also ships `mc`.
+  minio:
+    image: &minio-image cgr.dev/chainguard/minio@sha256:7cba7a29c46ea160cf4680fec4071732fb46837c2ef403bd322cd8ed8a7c2589
+    container_name: mdp-minio
+    command: server /data --console-address ":9001"
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+    volumes:
+      - mdp-minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One shot: creates the bucket, then exits.
+  minio-init:
+    image: *minio-image
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - mc alias set s4 http://minio:9000 "$$ROOT_USER" "$$ROOT_PASSWORD" && mc mb --ignore-existing "s4/$$BUCKET"
+    environment:
+      ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+      BUCKET: ${MINIO_BUCKET:-s4-dossiers}
+    depends_on:
+      minio:
+        condition: service_healthy
+
+  # Local broker, same image and tag as the root compose (single node, KRaft, topics are not auto-created).
+  kafka:
+    image: &kafka-image apache/kafka:4.4.0
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: "/var/lib/kafka/data"
+    volumes:
+      - mdp-kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 5s
+      timeout: 8s
+      retries: 20
+
+  # One shot: creates the topics we use, then exits. Topic A is ours; G5 owns Topic B and G2 owns Topic C, and their
+  # dead-letter topics are ours: all are created here only because the local broker does not create topics by itself.
+  kafka-init:
+    image: *kafka-image
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        for topic in "$$TOPIC_A" "$$TOPIC_B" "$$TOPIC_B.dlq" "$$TOPIC_C" "$$TOPIC_C.dlq"; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
+        done
+    environment:
+      TOPIC_A: ${KAFKA_TOPIC_A:-g4.dossier.research-consented}
+      TOPIC_B: ${KAFKA_TOPIC_B:-g5.dossier.updated}
+      TOPIC_C: ${KAFKA_TOPIC_C:-g2.dispensation.completed}
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  # Built from the shared service-registry sources (read only); it ships no Dockerfile of its own.
+  service-registry:
+    build:
+      context: ../service-registry
+      dockerfile_inline: |
+        FROM maven:3.9-eclipse-temurin-21 AS build
+        WORKDIR /app
+        COPY pom.xml .
+        COPY src ./src
+        RUN mvn -B -DskipTests package
+
+        FROM eclipse-temurin:21-jre
+        WORKDIR /app
+        COPY --from=build /app/target/*.jar app.jar
+        EXPOSE 8761
+        ENTRYPOINT ["java", "-jar", "app.jar"]
+    ports:
+      - "8761:8761"
+
+  ms-mdp-clinique:
+    build: .
+    container_name: ms-mdp-clinique
+    ports:
+      - "8012:8012"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      SERVER_PORT: 8012
+      MDP_DEV_TOKEN_MINT_ENABLED: ${MDP_DEV_TOKEN_MINT_ENABLED:-false}
+      SPRING_DATA_MONGODB_URI: ${SPRING_DATA_MONGODB_URI:-mongodb://mongo:27017/mdp}
+      IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://ms-identite-ins:8001}
+      IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://ms-identite-ins:8001/oauth2/jwks}
+      IDENTITY_AUDIENCE: ${IDENTITY_AUDIENCE:-platform-api}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      KAFKA_TOPIC_A: ${KAFKA_TOPIC_A:-g4.dossier.research-consented}
+      KAFKA_TOPIC_B: ${KAFKA_TOPIC_B:-g5.dossier.updated}
+      KAFKA_TOPIC_C: ${KAFKA_TOPIC_C:-g2.dispensation.completed}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MINIO_BUCKET: ${MINIO_BUCKET:-s4-dossiers}
+      # Abnormal-access alerts to S3: nothing is sent until the secret is set (dev secret: mdp-clinique-secret).
+      MDP_MACERT_ENABLED: ${MDP_MACERT_ENABLED:-true}
+      MACERT_EVENTS_URL: ${MACERT_EVENTS_URL:-http://api-gateway:8080/api/v1/macert/evenements}
+      IDENTITY_TOKEN_URI: ${IDENTITY_TOKEN_URI:-http://api-gateway:8080/oauth2/token}
+      S4_SERVICE_CLIENT_ID: ${S4_SERVICE_CLIENT_ID:-ms-mdp-clinique}
+      S4_SERVICE_CLIENT_SECRET: ${S4_SERVICE_CLIENT_SECRET:-}
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: ${EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE:-http://service-registry:8761/eureka/}
+    depends_on:
+      mongo:
+        condition: service_healthy
+      service-registry:
+        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+
+  mdp-portal:
+    build: ./portal
+    container_name: mdp-portal
+    ports:
+      - "5174:80"
+    depends_on:
+      ms-mdp-clinique:
+        condition: service_started
+
+volumes:
+  mdp-mongo-data:
+  mdp-minio-data:
+  mdp-kafka-data:

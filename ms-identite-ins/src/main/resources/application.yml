@@ -109,6 +109,7 @@ identity:
     pharmacy-sentinel:                # Pharmacy Sentinel (React, public client)
       client-id: ${SENTINEL_CLIENT_ID:pharmacy-sentinel}
       redirect-uris: ${SENTINEL_REDIRECT_URIS:}
+      post-logout-redirect-uris: ${SENTINEL_POST_LOGOUT_REDIRECT_URIS:}   # after /connect/logout (Sentinel's home page)
       access-token-ttl: ${SENTINEL_ACCESS_TOKEN_TTL:15m}
       refresh-token-ttl: ${SENTINEL_REFRESH_TOKEN_TTL:8h}   # rotated at each use
     g1-portal:                        # G1 frontends (space-selector-ui, g1-portal-ui): public client, single sign-on between them

@@ -46,7 +46,7 @@ create() {
 }
 
 FAILED=0
-echo "Creating G4 / S3 test accounts on $BASE"
+echo "Creating test accounts on $BASE"
 
 create "ANALYSTE_CERT 1" analystes-cert T900101 '{
   "compte": {"nom": "Analyste1", "prenom": "Test S3", "cin": "T900101", "email": "achrafes764@gmail.com"},
@@ -65,6 +65,12 @@ create "DECLARANT_HOPITAL" declarants-hopital T900103 '{
 create "AGENT_AGENCE" agents-agence T900104 '{
   "compte": {"nom": "Agent", "prenom": "Test S3", "cin": "T900104", "email": "achrafes125432160@gmail.com"},
   "matricule_agence": "AG-T900104", "unite_affectation": "AI_GRC"}'
+
+echo "ms-recherche test accounts (G3): one account per role, so each role can be tested on its own"
+create "CHERCHEUR (Douae Moeniss)" chercheurs R900001 '{
+  "nom": "Moeniss", "prenom": "Douae", "cin": "R900001", "email": "douae.moeniss@gmail.com"}'
+create "COMITE_RECHERCHE (Douae Moeniss)" membres-comite-recherche R900002 '{
+  "nom": "Moeniss", "prenom": "Douae", "cin": "R900002", "email": "moeniss.douae@etu.uae.ac.ma"}'
 
 echo "G1 security referent (G1-8): send the uid printed below to G4 (S3)"
 create "G1 referent (AGENT_AMO)" agents-amo G100001 '{

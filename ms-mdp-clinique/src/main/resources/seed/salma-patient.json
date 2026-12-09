@@ -1,0 +1,51 @@
+{
+  "id": "pat-001",
+  "ins": "INS-0000000001",
+  "cin": "L123456",
+  "active": true,
+  "nom": "Alaoui",
+  "prenom": "Salma",
+  "gender": "F",
+  "birthDate": "1990-05-14",
+  "address": "12 rue des Orangers",
+  "ville": "Rabat",
+  "phone_number": "+212600000000",
+  "email": "salma.alaoui@example.ma",
+  "insurance": {
+    "organisme": "CNSS",
+    "numeroBeneficiaire": "CNSS-987654321",
+    "statut": "actif",
+    "dateDebut": "2015-03-01",
+    "ald": {
+      "actif": true,
+      "pathologie": "Hypertension artérielle",
+      "dateReconnaissance": "2024-03-01"
+    }
+  },
+  "allergies": [
+    {
+      "id": "all-pat001-01",
+      "substance": "Pénicilline",
+      "type": "allergy",
+      "criticality": "high",
+      "status": "active",
+      "manifestation": "Urticaire généralisée",
+      "severity": "moderate",
+      "recordedDate": "2024-07-15"
+    }
+  ],
+  "conditions": [
+    {
+      "id": "cond-pat001-01",
+      "code": "I10",
+      "text": "Hypertension artérielle",
+      "status": "active",
+      "onsetDate": "2024-03-01"
+    }
+  ],
+  "research_consent": {
+    "granted": true,
+    "updated_at": "2026-10-02T18:14:00+01:00",
+    "updated_by": "patient"
+  }
+}
