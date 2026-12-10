@@ -20,9 +20,9 @@
 
 ```powershell
 Copy-Item .env.example .env
-py -3.13 -m venv .venv
-\.venv\Scripts\python -m pip install -r requirements-dev.txt
-\.venv\Scripts\python -m uvicorn app.main:app --reload --port 8005
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8005
 ```
 
 Sans `DATABASE_URL`, le service utilise des stores mémoire : tests et démo
@@ -30,6 +30,13 @@ fonctionnent hors ligne. Documentation OpenAPI : `http://localhost:8005/docs`.
 Portail frontend : `http://localhost:5173`. Au démarrage, le log indique le
 stockage retenu (`storage: in-memory` ou `storage: PostgreSQL ...`, sans mot de
 passe).
+
+Pour afficher les pharmacies réelles, démarrez aussi `ms-pharmacy-sentinel` et
+réglez `PHARMACY_SENTINEL_BASE_URL=http://localhost:8004` dans `.env`. Le client
+public (`app/sentinel.py`) utilise un délai de 3 secondes, configurable avec
+`PHARMACY_SENTINEL_TIMEOUT_SECONDS`, et renvoie HTTP 503 si Sentinel ne répond
+pas. Le contrat public actuel ne fournit pas les heures d'ouverture ni le statut
+de garde : le portail les présente comme inconnus et désactive « ouvert maintenant ».
 
 ### Démo sans Groq (mode local)
 
@@ -86,8 +93,8 @@ L'instance apparaît `UP` au registre en moins de 30 s, puis la gateway résout
 | Méthode | Chemin | Rôle |
 | :--- | :--- | :--- |
 | GET | `/health`, `/ready`, `/info` | Supervision |
-| GET | `/api/v1/citizen/pharmacies` | Contrat Pharmacy Sentinel (liste vide tant que l'adaptateur n'est pas branché) |
-| GET | `/api/v1/citizen/medications?query=...` | Catalogue public (idem) |
+| GET | `/api/v1/citizen/pharmacies` | Pharmacies Sentinel, filtre facultatif `province_code` ou `medication_id` |
+| GET | `/api/v1/citizen/medications?query=...` | Recherche dans le catalogue public Sentinel |
 | GET | `/api/v1/citizen/alerts` | Alertes validées et publiées uniquement |
 | POST | `/api/v1/citizen/subscriptions` | Abonnement consenti : `ACTIVE` immédiat sur SMS et e-mail (canaux web et push hérités encore acceptés côté serveur) |
 | DELETE | `/api/v1/citizen/subscriptions/{id}` | Retrait du consentement (`204` / `404`) |
@@ -97,9 +104,12 @@ L'instance apparaît `UP` au registre en moins de 30 s, puis la gateway résout
 | GET | `/api/v1/citizen/assistant/sources` | Documents indexés (APPROVED_CANDIDATE / VALIDATED_PUBLIC) |
 
 Les canaux sont volontairement simulés (`status = SIMULATED`) : aucun SMS ou
-e-mail réel n'est envoyé. Les endpoints pharmacies, médicaments et alertes lisent
-l'adaptateur `app/sentinel.py` ; tant que le contrat Pharmacy Sentinel n'est pas
-accordé, l'adaptateur nul renvoie une liste vide plutôt que des données inventées.
+e-mail réel n'est envoyé. Les endpoints pharmacies et médicaments lisent
+l'adaptateur `app/sentinel.py`. Sans `PHARMACY_SENTINEL_BASE_URL`, l'adaptateur
+nul renvoie une liste vide. Les alertes restent vides tant que Sentinel n'expose
+pas de flux public d'alertes validées. Le flux d'inventaire porte un horodatage ;
+le portail rappelle que les stocks changent et que les données anciennes doivent
+être confirmées auprès de la pharmacie.
 
 ## IA et RAG
 

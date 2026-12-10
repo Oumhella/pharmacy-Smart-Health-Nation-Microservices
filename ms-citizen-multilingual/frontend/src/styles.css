@@ -443,6 +443,13 @@ summary:focus-visible {
   box-shadow: var(--shadow-card);
 }
 .map-search input { flex: 1; min-width: 180px; border: 0; outline: 0; background: transparent; }
+.medication-search { position: relative; flex: 1; min-width: 190px; }
+.medication-search input { width: 100%; }
+.medication-options { position: absolute; top: calc(100% + 0.7rem); inset-inline: 0; z-index: 700; max-height: 240px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); box-shadow: var(--shadow-card-hover); }
+.medication-options button { display: block; width: 100%; padding: 0.75rem; border: 0; border-bottom: 1px solid var(--color-border); background: transparent; color: var(--color-text); text-align: start; }
+.medication-options button:hover { background: var(--color-surface-muted); }
+.availability-notice, .sentinel-error { max-width: 1450px; margin: 0 auto 1rem; padding: 0.75rem 1rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-muted); color: var(--color-text-secondary); font-size: 0.82rem; line-height: 1.5; }
+.availability-notice.stale, .sentinel-error { border-color: #f0d3a6; background: var(--color-warning-soft); color: var(--color-warning); }
 .search-icon { color: var(--color-turquoise-strong); font-size: 1.4rem; }
 .search-divider { width: 1px; height: 27px; background: var(--color-border); }
 .map-search select { max-width: 190px; padding: 0.6rem 0.5rem; border: 0; outline: 0; background: transparent; color: var(--color-text); }
@@ -457,6 +464,7 @@ summary:focus-visible {
   white-space: nowrap;
 }
 .filter-toggle:hover { border-color: var(--color-border-strong); color: var(--color-text); }
+.filter-toggle:disabled { cursor: not-allowed; opacity: 0.58; }
 .filter-toggle.selected { border-color: var(--color-turquoise); background: var(--color-turquoise-soft); color: var(--color-turquoise-strong); }
 .map-layout {
   display: grid;
@@ -514,6 +522,7 @@ summary:focus-visible {
 .pharmacy-content p { margin: 0.3rem 0 0.4rem; color: var(--color-text-secondary); font-size: 0.8rem; }
 .open-status, .closed-status { display: inline-block; margin-inline-end: 0.45rem; color: #0f7a5a; font-size: 0.73rem; font-weight: 800; }
 .closed-status { color: var(--color-warning); }
+.status-unknown { display: inline-block; margin-inline-end: 0.45rem; color: var(--color-text-muted); font-size: 0.73rem; font-weight: 700; }
 .pharmacy-content small { color: var(--color-text-muted); font-size: 0.72rem; }
 .no-results { padding: 2.5rem 1.5rem; color: var(--color-text-secondary); text-align: center; }
 .no-results span {
@@ -567,6 +576,7 @@ summary:focus-visible {
 }
 .pharmacy-map-icon span { font-size: 1rem; font-weight: 900; transform: rotate(45deg); }
 .pharmacy-map-icon.is-closed { background: #8a9aa8; }
+.pharmacy-map-icon.is-unknown { background: #6d8090; }
 .pharmacy-map-icon.is-selected { background: var(--color-blue-strong); box-shadow: 0 0.6rem 1.4rem rgb(11 31 58 / 42%); }
 .pharmacy-popup { display: flex; min-width: 180px; flex-direction: column; gap: 0.3rem; color: var(--color-text); }
 .pharmacy-popup strong { font-size: 0.95rem; }

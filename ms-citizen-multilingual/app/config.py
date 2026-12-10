@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     cors_allowed_origins: str = "http://localhost:3000,http://localhost:5173"
     pharmacy_sentinel_base_url: str | None = None
+    pharmacy_sentinel_timeout_seconds: float = 3.0
     notification_provider_mode: str = "simulated"
     # One-time code for the account-free unsubscribe journey.
     unsubscribe_code_ttl_seconds: int = 600
