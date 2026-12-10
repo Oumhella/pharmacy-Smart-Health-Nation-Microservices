@@ -1,4 +1,4 @@
-"""End-to-end citizen conversations across the seven indexed subjects.
+"""End-to-end citizen conversations across the nine indexed subjects.
 
 These tests run the real endpoint with the offline provider: they describe what
 the assistant does today, including the clarifications and the refusals.
@@ -129,7 +129,11 @@ def test_short_yes_without_client_pending_is_still_understood(
     )
     assert payload["provider"] in ANSWER_PROVIDERS
     assert payload["sources"]
-    assert "التنبيهات" in payload["message"]
+    # "n3am" is written in Latin letters, so the reply may switch the darija
+    # script; the point is that the follow-up was understood, not re-asked.
+    answer = payload["message"].casefold()
+    assert "التنبيهات" in payload["message"] or "tanbihat" in answer
+    assert "هل تريد" not in payload["message"]
 
 
 # --- Glued words --------------------------------------------------------------
@@ -289,11 +293,10 @@ def test_out_of_scope_darija_question_is_refused(client: TestClient) -> None:
 
 # --- Corpus boundaries --------------------------------------------------------
 
-def test_incomplete_contacts_document_is_not_indexed(client: TestClient) -> None:
+def test_all_nine_subjects_are_indexed(client: TestClient) -> None:
     response = client.get("/api/v1/citizen/assistant/sources")
     assert response.status_code == 200
     documents = {document["document_id"]: document for document in response.json()}
-    assert not any(document_id.startswith("portal-08") for document_id in documents)
     assert {
         "portal-01-presentation",
         "portal-02-langue",
@@ -303,6 +306,139 @@ def test_incomplete_contacts_document_is_not_indexed(client: TestClient) -> None
         "portal-06-donnees",
         "portal-07-limites",
     } <= set(documents)
+    # Subjects 8 (verified emergency numbers) and 9 (pharmacy integration) exist
+    # in five sheets each; an empty chunk_count would mean the sheet is listed
+    # but cannot answer anything.
+    for subject in ("08", "09"):
+        for language in ("fr", "ar", "darija-ar", "darija-latin", "zgh"):
+            document_id = f"portal-{subject}-{language}"
+            assert document_id in documents, document_id
+            assert documents[document_id]["chunk_count"] > 0, document_id
+
+
+@pytest.mark.parametrize(
+    "message,language,allowed_documents,marker",
+    [
+        (
+            "Quels sont les numéros d'urgence : SAMU, pompiers, police ?",
+            "fr",
+            {"portal-08-fr"},
+            "15",
+        ),
+        (
+            "ما هي أرقام الطوارئ: الإسعاف، الشرطة، الدرك، مركز التسمم؟",
+            "ar",
+            {"portal-08-ar"},
+            "15",
+        ),
+        (
+            "شنو هي أرقام الطوارئ: الإسعاف، الشرطة، الدرك، مركز التسمم؟",
+            "darija",
+            {"portal-08-darija-ar", "portal-08-darija-latin"},
+            "15",
+        ),
+        (
+            "bghit ar9am tawari: SAMU, police, gendarmerie, antipoison",
+            "fr",
+            {"portal-08-darija-ar", "portal-08-darija-latin"},
+            "15",
+        ),
+        (
+            "ⵎⴰⵎⴽ ⵓⵟⵟⵓⵏ ⵏ SAMU?",
+            "zgh",
+            {"portal-08-zgh"},
+            "15",
+        ),
+    ],
+)
+def test_emergency_numbers_come_from_the_contacts_sheet_only(
+    client: TestClient,
+    message: str,
+    language: str,
+    allowed_documents: set[str],
+    marker: str,
+) -> None:
+    payload = chat(client, message, language)
+    assert payload["provider"] in ANSWER_PROVIDERS
+    # An emergency answer quotes its own sheet: a pharmacy or alert passage
+    # next to a phone number would be a wrong citation.
+    assert source_ids(payload)
+    assert source_ids(payload) <= allowed_documents
+    assert marker in payload["message"]
+
+
+@pytest.mark.parametrize(
+    "message,language,number",
+    [
+        ("Quel est le numéro du centre antipoison ?", "fr", "0801"),
+        ("ما رقم مركز مكافحة التسمم؟", "ar", "0801"),
+    ],
+)
+def test_antipoison_number_is_quoted_when_asked(
+    client: TestClient, message: str, language: str, number: str
+) -> None:
+    payload = chat(client, message, language)
+    assert payload["provider"] in ANSWER_PROVIDERS
+    assert source_ids(payload) <= {"portal-08-fr", "portal-08-ar"}
+    assert number in payload["message"]
+
+
+@pytest.mark.parametrize(
+    "message,language,allowed_documents,marker",
+    [
+        (
+            "Je suis pharmacien, je veux intégrer ma pharmacie",
+            "fr",
+            {"portal-09-fr"},
+            "pharmacien",
+        ),
+        (
+            "أنا صيدلي وأريد إدماج صيدليتي",
+            "ar",
+            {"portal-09-ar"},
+            "صيدلي",
+        ),
+        (
+            "بغيت ندخل الصيدلية ديالي للنظام",
+            "darija",
+            {"portal-09-darija-ar", "portal-09-darija-latin"},
+            "صيدلية",
+        ),
+        (
+            "bghit ndkhel l pharmacie dyali l nizam",
+            "fr",
+            {"portal-09-darija-ar", "portal-09-darija-latin"},
+            "pharmacie",
+        ),
+        (
+            "ⵎⴰⵎⴽ ⴰⴷ ⵜⵙⵙⵉⵔⴷ ⵜⵎⵙⵙⵉⵔⵜ ⵜⴰⵎⵣⵡⴰⵔⵜ?",
+            "zgh",
+            {"portal-09-zgh"},
+            "ⵜⵎⵙⵙⵉⵔⵜ",
+        ),
+    ],
+)
+def test_pharmacy_integration_is_answered_from_its_own_sheet(
+    client: TestClient,
+    message: str,
+    language: str,
+    allowed_documents: set[str],
+    marker: str,
+) -> None:
+    payload = chat(client, message, language)
+    assert payload["provider"] in ANSWER_PROVIDERS
+    assert source_ids(payload) <= allowed_documents
+    assert marker in payload["message"]
+
+
+def test_pharmacy_search_is_not_read_as_an_integration_request(
+    client: TestClient,
+) -> None:
+    # "What does the Pharmacies page show?" is the pharmacy page, not the
+    # pharmacist form: the integration branch must not swallow it.
+    payload = chat(client, "Que montre la page Pharmacies ?", "fr")
+    assert payload["provider"] in ANSWER_PROVIDERS
+    assert source_ids(payload) <= {"portal-04-pharmacies"}
 
 
 def test_internal_design_notes_never_reach_the_citizen(client: TestClient) -> None:

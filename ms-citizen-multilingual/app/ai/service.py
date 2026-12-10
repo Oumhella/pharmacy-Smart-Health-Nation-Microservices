@@ -415,6 +415,28 @@ _PHARMACY_DOCUMENTS = {
     "darija": frozenset({"portal-docs-darija-ar", "portal-docs-darija-latin"}),
     "zgh": frozenset({"portal-docs-zgh"}),
 }
+# Emergency contacts have their own sheet in each language: an alert or
+# pharmacy passage would quote the wrong subject next to a phone number.
+_EMERGENCY_DOCUMENTS = {
+    "fr": frozenset({"portal-08-fr"}),
+    "ar": frozenset({"portal-08-ar"}),
+    "darija": frozenset({"portal-08-darija-ar", "portal-08-darija-latin"}),
+    "zgh": frozenset({"portal-08-zgh"}),
+}
+# The pharmacist application flow (Dev 2) also has its own sheet; it is not a
+# Pharmacies page explanation and must not cite the demo page.
+_INTEGRATION_DOCUMENTS = {
+    "fr": frozenset({"portal-09-fr"}),
+    "ar": frozenset({"portal-09-ar"}),
+    "darija": frozenset({"portal-09-darija-ar", "portal-09-darija-latin"}),
+    "zgh": frozenset({"portal-09-zgh"}),
+}
+# Intents whose answer may only come from the named documents, with no
+# fallback to another sheet: quoting the alert or demo page would be wrong.
+_RESTRICTED_DOCUMENTS = {
+    "emergency": _EMERGENCY_DOCUMENTS,
+    "pharmacy_integration": _INTEGRATION_DOCUMENTS,
+}
 # "À quoi sert le portail ?" is answered by the presentation sheet alone: the
 # other sheets happen to share its vocabulary and used to be cited next to it.
 _PRESENTATION_DOCUMENTS = {
@@ -1165,6 +1187,39 @@ class CitizenAssistant:
                 return matched
         return []
 
+    def _search_documents(
+        self,
+        analysis: Analysis,
+        language: str,
+        document_ids: frozenset[str],
+        variant: str | None = None,
+    ) -> list[RetrievedChunk]:
+        """Search only the sheets an intent is allowed to quote.
+
+        Emergency numbers and the pharmacy-integration form must come from
+        their own sheet. An empty result stays empty: falling back to another
+        subject's passage would put a phone number or a form next to sentences
+        about alerts. Darija has two sheets; the question's script picks one,
+        as in _retrieve.
+        """
+        if language == "darija" and variant in {"darija", "darija-latin"}:
+            suffix = "darija-ar" if variant == "darija" else "darija-latin"
+            narrowed = frozenset(
+                document_id
+                for document_id in document_ids
+                if document_id.endswith(suffix)
+            )
+            document_ids = narrowed or document_ids
+        merged: dict[tuple[str, int], RetrievedChunk] = {}
+        for document_id in sorted(document_ids):
+            for hit in self._primary_search(
+                analysis, language, document_id=document_id
+            ):
+                merged.setdefault((hit.document_id, hit.chunk_index), hit)
+        return sorted(
+            merged.values(), key=lambda hit: hit.score, reverse=True
+        )
+
     @staticmethod
     def _fallback_question(
         analysis: Analysis, message: str, language: str
@@ -1520,6 +1575,18 @@ class CitizenAssistant:
             # the whole language is one document, so quoting further chunks
             # adds privacy and limits sentences that are not a presentation.
             hits = hits[:1]
+        # An emergency number or a pharmacy-integration form is answered from
+        # its own sheet only, with no fallback: another subject's passage would
+        # cite the wrong document next to a phone number or a form.
+        if analysis.intent in _RESTRICTED_DOCUMENTS:
+            allowed = _RESTRICTED_DOCUMENTS[analysis.intent].get(language)
+            if allowed:
+                kept = [hit for hit in hits if hit.document_id in allowed]
+                if not kept:
+                    kept = self._search_documents(
+                        analysis, language, allowed, variant
+                    )
+                hits = kept
         # A consult or "both" answer is fixed by the documents. Compose it
         # directly so the reply always carries the consultation explanation and,
         # for "both", the subscription explanation with the active-at-once rule.

@@ -96,12 +96,31 @@ FRENCH_BY_SUBJECT = {
     5: "portal-05-abonnements",
     6: "portal-06-donnees",
     7: "portal-07-limites",
+    8: "portal-08-fr",
+    9: "portal-09-fr",
 }
 TRANSLATED_DOCS = {
     "portal-docs-ar",
     "portal-docs-darija-ar",
     "portal-docs-darija-latin",
     "portal-docs-zgh",
+}
+# Subjects 8 and 9 were added after the combined documents: their translations
+# are separate per-subject sheets, so the "any approved version" scope must not
+# accept an unrelated subject's sheet.
+TRANSLATED_BY_SUBJECT = {
+    8: {
+        "portal-08-ar",
+        "portal-08-darija-ar",
+        "portal-08-darija-latin",
+        "portal-08-zgh",
+    },
+    9: {
+        "portal-09-ar",
+        "portal-09-darija-ar",
+        "portal-09-darija-latin",
+        "portal-09-zgh",
+    },
 }
 
 REFUSAL_MARKERS = ("je ne trouve pas", "لا أجد", "ما لقيتش", "ⵓⵔ ⵓⴼⵉⵖ")
@@ -253,7 +272,11 @@ def retrieval_ok(entry: dict, payload: dict) -> tuple[bool, bool]:
         return True, True
     cited = set(citation_ids(payload))
     strict = expected in cited if expected else bool(cited)
-    scope = {FRENCH_BY_SUBJECT[subject], *TRANSLATED_DOCS}
+    scope = {
+        FRENCH_BY_SUBJECT[subject],
+        *TRANSLATED_DOCS,
+        *TRANSLATED_BY_SUBJECT.get(subject, set()),
+    }
     return strict, bool(cited & scope)
 
 

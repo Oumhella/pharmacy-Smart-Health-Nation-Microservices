@@ -11,6 +11,8 @@ Le chatbot aide le citoyen à comprendre et utiliser le portail Smart Health Nat
 - Comment accéder à mon espace ?
 - Que signifie une redirection vers un espace ou un rôle ?
 - Quels services sont exposés par le portail ?
+- Quels numéros appeler en cas d'urgence ?
+- Je suis pharmacien : comment présenter mon officine au portail ?
 
 ## Sources autorisées
 

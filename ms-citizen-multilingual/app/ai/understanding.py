@@ -268,6 +268,9 @@ _CONCEPT_SURFACES: dict[str, tuple[str, ...]] = {
         "c est quoi le portail",
         "presentation du portail",
         "fonctionnalites du portail",
+        # "Quelles fonctionnalités propose le portail ?" is the same question
+        # with the verb before the noun; the exact-phrase surface missed it.
+        "quelles fonctionnalites",
         "services du portail",
         "ce que fait",
         "resumer",
@@ -318,6 +321,59 @@ _CONCEPT_SURFACES: dict[str, tuple[str, ...]] = {
         "الصيدليات",
         "دواء",
         "ⵜⵉⵎⵙⵙⵉⵔⵉⵏ",
+    ),
+    # "Quel est le numéro du SAMU ?" / "واش عندكم رقم الطوارئ؟" asks for the
+    # emergency contacts sheet, not for a pharmacy or an alert. Arabic and
+    # darija surfaces are written in their normalised form (ة→ه, أ→ا, ئ→ي),
+    # because the message is normalised before matching.
+    "emergency": (
+        "urgence",
+        "secours",
+        "samu",
+        "pompier",
+        "ambulance",
+        "protection civile",
+        "antipoison",
+        "empoisonn",
+        "intoxic",
+        "police",
+        "gendarmerie",
+        "tawari",
+        "tawary",
+        "is3af",
+        "الطواري",
+        "طواري",
+        "الاسعاف",
+        "اسعاف",
+        "النجده",
+        "المطافي",
+        "الوقايه المدنيه",
+        "الشرطه",
+        "الدرك",
+        "التسمم",
+        "تسمم",
+        "ⵜⴰⵡⴰⵍⴰ",
+    ),
+    # "Je suis pharmacien, je veux intégrer ma pharmacie" is the Dev 2
+    # application flow: it must reach its own sheet instead of the Pharmacies
+    # demo page, even though "pharmacien" also carries the pharmacy concept.
+    "integration": (
+        "integr",
+        "inscrire ma pharmacie",
+        "ajouter ma pharmacie",
+        "referencer ma pharmacie",
+        "je suis pharmacien",
+        "pharmacien titulaire",
+        "officine",
+        "ndkhel l pharmacie",
+        "ndkhl l pharmacie",
+        "ادماج",
+        "تسجيل صيدليه",
+        "انا صيدلي",
+        "صيدلي مسوول",
+        "ندخل الصيدليه",
+        "ندخل صيدليه",
+        "ⵜⵙⵙⵉⵔⴷ",
     ),
     "privacy": (
         "conversation",
@@ -605,6 +661,18 @@ _CANONICAL: dict[str, dict[str, tuple[str, ...]]] = {
         "ar": ("صيدلية",),
         "darija": ("pharmacie صيدلية",),
         "zgh": ("ⵜⵉⵎⵙⵙⵉⵔⵉⵏ",),
+    },
+    "emergency": {
+        "fr": ("numeros urgence secours samu",),
+        "ar": ("أرقام الطوارئ الإسعاف",),
+        "darija": ("ar9am tawari أرقام الطوارئ",),
+        "zgh": ("ⵓⵟⵟⵓⵏⵏⵏ ⵜⵡⴰⵍⴰ",),
+    },
+    "integration": {
+        "fr": ("integrer pharmacie privee Sentinel",),
+        "ar": ("إدماج صيدلية خاصة Sentinel",),
+        "darija": ("ndkhel pharmacie صيدلية Sentinel",),
+        "zgh": ("ⵜⵎⵙⵙⵉⵔⵜ ⵜⴰⵎⵣⵡⴰⵔⵜ",),
     },
     "privacy": {
         "fr": ("conversations donnees personnelles",),
@@ -916,8 +984,13 @@ def analyze(
         last_assistant = next(
             (text for role, text in reversed(history) if role == "assistant"), ""
         )
-        if last_assistant and "التنبيهات" in last_assistant and (
-            "تشترك" in last_assistant or "abonn" in last_assistant.lower()
+        if last_assistant and (
+            # Arabic clarification copy: "تنبيهات إقليمك أم الاشتراك".
+            ("تنبيهات إقليمك" in last_assistant and "أم الاشتراك" in last_assistant)
+            or (
+                "التنبيهات" in last_assistant
+                and ("تشترك" in last_assistant or "abonn" in last_assistant.lower())
+            )
         ):
             pending = "alerts_choice"
 
@@ -1024,6 +1097,13 @@ def analyze(
         # the portal offers, even when the message does not say "alertes".
         intent = "alerts_subscribe"
         concepts |= {"alerts", "subscribe"}
+    elif "emergency" in concepts:
+        # Emergency numbers come from their own verified sheet. This branch sits
+        # before pharmacies so "numéro du SAMU" is not read as a pharmacy lookup.
+        intent = "emergency"
+    elif "integration" in concepts:
+        # The pharmacist application is a separate flow from the pharmacy page.
+        intent = "pharmacy_integration"
     elif "pharmacies" in concepts:
         intent = "pharmacies_current" if current_pharmacy else "pharmacies"
     elif "privacy" in concepts:

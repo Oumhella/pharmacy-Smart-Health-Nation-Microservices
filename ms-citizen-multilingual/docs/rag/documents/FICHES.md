@@ -2,9 +2,9 @@
 
 Brouillons du 3 décembre 2026.
 
-Sujets 1 à 7 : version française et traductions sont inscrites dans `knowledge-manifest.json` avec le statut `APPROVED_CANDIDATE`, donc indexées et utilisées par l'assistant. Les traductions portent en métadonnées internes `provenance: ai-assisted` : la relecture native et le statut VALIDE restent à faire.
+Sujets 1 à 9 : version française et traductions sont inscrites dans `knowledge-manifest.json` avec le statut `APPROVED_CANDIDATE`, donc indexées et utilisées par l'assistant. Les traductions portent en métadonnées internes `provenance: ai-assisted` : la relecture native et le statut VALIDE restent à faire.
 
-Sujet 8 : toutes les versions sont `INCOMPLETE` et non indexées, faute de numéros d'urgence vérifiés.
+Mise à jour du 10 décembre 2026 : le sujet 8 (contacts et urgences) est complété avec des numéros vérifiés sur des sources officielles citées dans le document, puis indexé. Le sujet 9 (intégration d'une pharmacie privée) est ajouté : il documente le formulaire livré par le développement 2, dans les cinq versions. Le manifeste compte donc 26 sources indexées.
 
 Mise à jour du 5 décembre 2026 : les sujets 5 et 6, en français comme dans les traductions, intègrent le parcours d'abonnement vérifié dans le navigateur et le jeton technique local qui rattache un abonnement à son navigateur. L'abonnement suit un modèle bulletin : formulaire à deux canaux seulement (SMS ou e-mail), chacun avec sa coordonnée, puis confirmation. Une fois le message de confirmation affiché, le parcours est terminé : la page Alertes ne présente ni liste d'abonnements, ni boîte de notifications, ni bouton de désabonnement, et aucun espace citoyen persistant n'est ouvert. Le sujet 5 précise aussi la règle de statut : les abonnements SMS et e-mail passent ACTIVE dès l'enregistrement, car le consentement est enregistré et les envois sont simulés côté serveur ; la vérification de la coordonnée n'est pas encore branchée. Les traductions restent des brouillons IA (`provenance: ai-assisted`) à réviser pour la formulation ; l'amazigh (tifinagh) est à revoir en priorité.
 
@@ -120,13 +120,28 @@ Mise à jour du 5 décembre 2026 : les sujets 5 et 6, en français comme dans le
 | Identifiant | DOC-08-FR-v1 |
 | Sujet et langue | Sujet 8, français |
 | Version | 1 |
-| Auteur | Développeur 3 — nom à renseigner — 3 décembre 2026 |
+| Auteur | Développeur 3 — 10 décembre 2026 |
 | Traducteur | original |
 | Relecteur natif | à désigner |
 | Validateur | à désigner par le groupe |
-| Statut | brouillon — incomplet, ne pas indexer |
-| Source des faits | Numéros d'urgence à ajouter avec leur source officielle. Le reste s'appuie sur `app/ai/safety.py` et sur l'absence de données de contact dans `app/`. |
-| Date de prochaine relecture | à fixer par le groupe |
+| Statut | indexé le 10 décembre 2026 (`APPROVED_CANDIDATE`) — numéros vérifiés, sources citées dans le document |
+| Source des faits | Numéros publiés par le ministère de la Santé sur sante.gov.ma/urgences (consulté le 10 décembre 2026), par la page « Maroc – Contacts utiles » de France Diplomatie (mise à jour le 18 novembre 2026) et par le communiqué du Centre antipoison et de pharmacovigilance sur sante.gov.ma. Le comportement en urgence s'appuie sur `app/ai/safety.py`. |
+| Date de prochaine relecture | à fixer par le groupe ; revérifier les numéros avant toute diffusion large |
+
+## DOC-09-FR-v1 — Intégrer une pharmacie privée
+
+| Champ | Contenu |
+|---|---|
+| Identifiant | DOC-09-FR-v1 |
+| Sujet et langue | Sujet 9, français |
+| Version | 1 |
+| Auteur | Développeur 3 — 10 décembre 2026 |
+| Traducteur | original |
+| Relecteur natif | à désigner |
+| Validateur | à désigner par le groupe |
+| Statut | indexé le 10 décembre 2026 (`APPROVED_CANDIDATE`) |
+| Source des faits | `app/pharmacy_integration_router.py` (`POST /api/v1/citizen/pharmacy-integration-requests`, réponse 202, identifiant externe idempotent, statuts reçue / en attente Sentinel / à retransmettre) ; `app/sentinel.py` (adaptateur serveur à serveur) ; `app/models.py` (champs du formulaire) ; `frontend/src/App.tsx` (bouton et formulaire) ; `docs/pharmacy-integration-contract.md` |
+| Date de prochaine relecture | à fixer par le groupe ; le catalogue régions/provinces/communes est une démonstration et devra suivre le contrat Sentinel |
 
 ## Traductions des sujets 1 à 7
 
@@ -194,14 +209,28 @@ Ces quatre fichiers reprennent le contenu des DOC-01 à DOC-07 français, sujet 
 
 ## Traductions du sujet 8 — contacts et urgences
 
-Les quatre fichiers `DOC-08-AR-v1`, `DOC-08-DARIJA-AR-v1`, `DOC-08-DARIJA-LATIN-v1` et `DOC-08-ZGH-v1` suivent le même plan que `DOC-08-FR-v1` et restent non indexés.
+Les quatre fichiers `DOC-08-AR-v1`, `DOC-08-DARIJA-AR-v1`, `DOC-08-DARIJA-LATIN-v1` et `DOC-08-ZGH-v1` suivent le même plan que `DOC-08-FR-v1`. Ils reprennent les mêmes numéros et les mêmes sources officielles.
 
 | Champ | Contenu |
 |---|---|
-| Auteur | Développeur 3 — nom à renseigner — 3 décembre 2026 |
+| Auteur | Développeur 3 — 10 décembre 2026 |
 | Traducteur | IA (provenance : ai-assisted) |
 | Relecteur natif | à désigner |
 | Validateur | à désigner par le groupe |
-| Statut | brouillon — incomplet, ne pas indexer |
-| Source des faits | DOC-08-FR-v1 ; numéros d'urgence toujours absents |
+| Statut | indexé le 10 décembre 2026 (`APPROVED_CANDIDATE`) — relecture native à faire |
+| Source des faits | DOC-08-FR-v1 et ses sources officielles |
+| Date de prochaine relecture | à fixer par le groupe ; revérifier les numéros avant toute diffusion large |
+
+## Traductions du sujet 9 — intégrer une pharmacie privée
+
+Les quatre fichiers `DOC-09-AR-v1`, `DOC-09-DARIJA-AR-v1`, `DOC-09-DARIJA-LATIN-v1` et `DOC-09-ZGH-v1` suivent le même plan que `DOC-09-FR-v1`. Aucun fait nouveau : ils traduisent le français, qui reste la référence en cas d'écart.
+
+| Champ | Contenu |
+|---|---|
+| Auteur | Développeur 3 — 10 décembre 2026 |
+| Traducteur | IA (provenance : ai-assisted) |
+| Relecteur natif | à désigner |
+| Validateur | à désigner par le groupe |
+| Statut | indexé le 10 décembre 2026 (`APPROVED_CANDIDATE`) — relecture native à faire |
+| Source des faits | DOC-09-FR-v1 |
 | Date de prochaine relecture | à fixer par le groupe |

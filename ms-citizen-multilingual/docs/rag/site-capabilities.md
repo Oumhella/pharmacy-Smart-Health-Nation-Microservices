@@ -8,6 +8,7 @@
 - Maquette de recherche de pharmacies avec filtres ville, médicament et ouverture.
 - Assistant flottant accessible depuis toutes les pages.
 - Formulaire d'abonnement aux alertes sur la page Alertes : zone de démonstration, langue de réception, canal SMS ou e-mail avec sa coordonnée, puis confirmation affichée avec le statut renvoyé par le serveur (abonnement actif dès l'enregistrement).
+- Bouton « Je suis pharmacien, je veux intégrer ma pharmacie » sur la page Pharmacies : formulaire à trois groupes de champs, justificatif facultatif et consentement obligatoire. La demande est enregistrée puis relayée à Pharmacy Sentinel ; elle ne crée ni compte citoyen ni compte pharmacien, et rien n'est publié avant validation.
 - Parcours bulletin sans espace citoyen : une fois la confirmation affichée, il n'y a ni liste d'abonnements, ni boîte de notifications, ni bouton de désabonnement. La confirmation s'accompagne d'une animation et d'un signal sonore discret.
 - Interface RTL pour l'arabe et la Darija en écriture arabe ; l'amazigh (tifinagh) reste en lecture gauche-droite.
 - Réponses appuyées sur les documents validés ; la liste des documents utilisés n'apparaît pas dans l'interface.
@@ -17,6 +18,7 @@
 - /health, /ready, /info et /docs.
 - Endpoints squelettes pour pharmacies, médicaments et alertes.
 - Assistant RAG : recherche vectorielle dans les documents approuvés, réponses sourcées et refus hors périmètre.
+- Réception des demandes d'intégration de pharmacies privées (`POST /api/v1/citizen/pharmacy-integration-requests`) : réponse 202, identifiant externe idempotent, trois états (reçue, en attente de validation Sentinel, à retransmettre).
 - Embeddings hors ligne déterministes (384 dimensions), avec option fastembed multilingue.
 - Génération Groq optionnelle ; repli extractif local sans clé.
 - Persistance PostgreSQL 16 + pgvector, avec repli en mémoire si la base est absente.
@@ -27,7 +29,8 @@
 
 ## Prévu, pas encore disponible
 
-- La connexion au service Pharmacy Sentinel n'est pas encore active : les alertes validées ne sont pas encore reçues.
+- La connexion au service Pharmacy Sentinel n'est pas encore active : les alertes validées ne sont pas encore reçues, et les demandes d'intégration ne sont pas encore validées par Sentinel.
+- Le catalogue régions, provinces et communes du formulaire d'intégration est une démonstration ; la liste officielle doit venir du contrat Sentinel.
 - Il n'y a pas encore de sessions citoyennes ni de consentement complet.
 - La connexion à un compte (authentification) n'est pas encore disponible.
 - La redirection vers un espace selon le rôle actif n'existe pas encore.

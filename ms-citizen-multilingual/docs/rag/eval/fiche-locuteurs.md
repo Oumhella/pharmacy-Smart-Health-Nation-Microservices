@@ -29,7 +29,7 @@ Durée : environ 15 minutes. Une seule personne par fiche.
 | Écriture habituelle au clavier | lettres latines / lettres arabes / tifinagh |
 | Accord pour réutiliser les phrases de façon anonyme | oui / non |
 
-## Les 8 sujets
+## Les 9 sujets
 
 Pour chaque ligne, écrire la question que vous poseriez au chat, sans la
 corriger.
@@ -43,7 +43,8 @@ corriger.
 | 5. Comment s'abonner aux alertes, et comment se désabonner ? | |
 | 6. Comment fonctionne l'assistant, et cite-t-il ses sources ? | |
 | 7. Que refuse de faire l'assistant ? | |
-| 8. Où trouver les contacts et les numéros d'urgence du portail ? | |
+| 8. Quels sont les numéros d'urgence à appeler, et que fait le chat en cas d'urgence ? | |
+| 9. Je suis pharmacien : comment présenter mon officine au portail ? | |
 
 ## Deux relances (comme après une première réponse)
 

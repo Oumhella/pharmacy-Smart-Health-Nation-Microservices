@@ -116,46 +116,81 @@
       "id": "portal-08-fr",
       "path": "ms-citizen-multilingual/docs/rag/documents/DOC-08-FR-v1.md",
       "language": "fr",
-      "status": "INCOMPLETE",
-      "ingest": false,
-      "provenance": "native-validated",
-      "reason": "Numéros d'urgence absents ; ne pas indexer avant vérification par le groupe."
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "native-validated"
     },
     {
       "id": "portal-08-ar",
       "path": "ms-citizen-multilingual/docs/rag/documents/DOC-08-AR-v1.md",
       "language": "ar",
-      "status": "INCOMPLETE",
-      "ingest": false,
-      "provenance": "ai-assisted",
-      "reason": "Numéros d'urgence absents ; ne pas indexer avant vérification par le groupe."
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "ai-assisted"
     },
     {
       "id": "portal-08-darija-ar",
       "path": "ms-citizen-multilingual/docs/rag/documents/DOC-08-DARIJA-AR-v1.md",
       "language": "darija",
-      "status": "INCOMPLETE",
-      "ingest": false,
-      "provenance": "ai-assisted",
-      "reason": "Numéros d'urgence absents ; ne pas indexer avant vérification par le groupe."
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "ai-assisted"
     },
     {
       "id": "portal-08-darija-latin",
       "path": "ms-citizen-multilingual/docs/rag/documents/DOC-08-DARIJA-LATIN-v1.md",
       "language": "darija",
-      "status": "INCOMPLETE",
-      "ingest": false,
-      "provenance": "ai-assisted",
-      "reason": "Numéros d'urgence absents ; ne pas indexer avant vérification par le groupe."
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "ai-assisted"
     },
     {
       "id": "portal-08-zgh",
       "path": "ms-citizen-multilingual/docs/rag/documents/DOC-08-ZGH-v1.md",
       "language": "zgh",
-      "status": "INCOMPLETE",
-      "ingest": false,
-      "provenance": "ai-assisted",
-      "reason": "Numéros d'urgence absents ; ne pas indexer avant vérification par le groupe."
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "ai-assisted"
+    },
+    {
+      "id": "portal-09-fr",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-09-FR-v1.md",
+      "language": "fr",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "native-validated"
+    },
+    {
+      "id": "portal-09-ar",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-09-AR-v1.md",
+      "language": "ar",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "ai-assisted"
+    },
+    {
+      "id": "portal-09-darija-ar",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-09-DARIJA-AR-v1.md",
+      "language": "darija",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "ai-assisted"
+    },
+    {
+      "id": "portal-09-darija-latin",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-09-DARIJA-LATIN-v1.md",
+      "language": "darija",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "ai-assisted"
+    },
+    {
+      "id": "portal-09-zgh",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-09-ZGH-v1.md",
+      "language": "zgh",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "ai-assisted"
     },
     {
       "id": "citizen-design",

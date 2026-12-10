@@ -1,8 +1,6 @@
 # Contacts et urgences
 
-DOCUMENT INCOMPLET — NE PAS INDEXER.
-
-Ce document ne doit pas être mis dans la bibliothèque de l'assistant tant que les numéros d'urgence ne sont pas remplis et vérifiés par le groupe.
+Numéros d'urgence vérifiés le 10 décembre 2026 sur des sources officielles.
 
 ## En cas d'urgence médicale
 
@@ -10,7 +8,13 @@ Une urgence vitale ne se traite pas sur un site d'information. Appelez les secou
 
 ## Numéros d'urgence
 
-À COMPLÉTER PAR LE GROUPE : ajouter ici uniquement des numéros officiels vérifiés, avec leur source. Aucun numéro ne doit être écrit sans vérification.
+- SAMU et pompiers : 15.
+- Police secours, en ville : 19.
+- Gendarmerie royale, hors des agglomérations : 177.
+- Centre antipoison et de pharmacovigilance : 0801 000 180, joignable 24 heures sur 24 et 7 jours sur 7.
+- SAMU Maroc (coordination nationale) : 022 25 25 25.
+
+Ces numéros sont ceux publiés par le ministère de la Santé sur sante.gov.ma/urgences, par la page « Maroc – Contacts utiles » de France Diplomatie mise à jour le 18 novembre 2026, et par le communiqué du Centre antipoison et de pharmacovigilance sur sante.gov.ma. Un numéro d'urgence peut changer : en cas de doute, appelez le 15.
 
 ## Ce que l'assistant ne fait pas en cas d'urgence
 
