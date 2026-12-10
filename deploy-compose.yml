@@ -29,6 +29,14 @@ services:
         VITE_GATEWAY_URL: ${GATEWAY_URL:-http://172.16.1.242:8080}
         VITE_OIDC_CLIENT_ID: g1-portal
         VITE_G1_PORTAL_URL: http://${G1_HOST:-172.16.1.221}:5173
+        # Other groups' frontends, shown as plain links (no token passed). Empty = plan address.
+        VITE_PHARMACY_SENTINEL_URL: ${PHARMACY_SENTINEL_URL:-}
+        VITE_SUPERVISION_URL: ${SUPERVISION_URL:-}
+        VITE_MACERT_SOC_URL: ${MACERT_SOC_URL:-}
+        VITE_MDP_PORTAL_URL: ${MDP_PORTAL_URL:-}
+        VITE_G5_PORTAL_URL: ${G5_PORTAL_URL:-}
+        # G3 recherche-ui: where the Chercheur / Comité tiles go (plain links). Empty = plan address.
+        VITE_RECHERCHE_UI_URL: ${RECHERCHE_UI_URL:-}
     image: smart-health/space-selector-ui:${IMAGE_TAG:-latest}
     container_name: space-selector-ui
     restart: unless-stopped

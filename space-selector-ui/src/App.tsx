@@ -11,6 +11,7 @@ import {
   startLogin,
 } from "./auth/oidc";
 import { ROLE_TO_SPACE } from "./auth/roleSpaces";
+import { getPartnerSpaces, type PartnerSpace } from "./auth/partnerSpaces";
 import {
   getRecentActivities,
   MOCK_WORKSPACE_CONTENT,
@@ -32,8 +33,8 @@ type UserProfile = {
 type PageState =
   | { status: "loading" }
   | { status: "error"; message?: string }
-  | { status: "unauthorized"; profile: UserProfile }
-  | { status: "ready"; spaces: AccessibleSpace[]; profile: UserProfile };
+  | { status: "unauthorized"; profile: UserProfile; partners: PartnerSpace[] }
+  | { status: "ready"; spaces: AccessibleSpace[]; profile: UserProfile; partners: PartnerSpace[] };
 
 function getAccessibleSpaces(roles: string[]): AccessibleSpace[] {
   const spacesByPath = new Map<string, AccessibleSpace>();
@@ -63,9 +64,10 @@ function stateFromToken(token: string): PageState {
             : null,
     };
     const spaces = getAccessibleSpaces(roles);
+    const partners = getPartnerSpaces(roles);
     return spaces.length > 0
-      ? { status: "ready", spaces, profile }
-      : { status: "unauthorized", profile };
+      ? { status: "ready", spaces, profile, partners }
+      : { status: "unauthorized", profile, partners };
   } catch {
     return { status: "error" };
   }
@@ -160,7 +162,22 @@ function SpaceIcon({ path }: { path: string }) {
   );
 }
 
+/**
+ * Where the Chercheur / Comité spaces live: G3's recherche-ui. Reached by a plain link (no token
+ * passed): recherche-ui logs in with its own client, and the open identity session spares the code.
+ */
+function rechercheUiUrl(): string {
+  const fallback = import.meta.env.DEV ? `${location.protocol}//${location.hostname}:5177` : "http://172.16.1.223:5177";
+  try {
+    const url = new URL(import.meta.env.VITE_RECHERCHE_UI_URL?.trim() || fallback);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 function destinationEspace(path: string) {
+  if (path === "/chercheur" || path === "/comite") return new URL(path, rechercheUiUrl());
   return path === "/inspecteur-amo"
     ? new URL(path, import.meta.env.VITE_G1_PORTAL_URL ||
         (import.meta.env.DEV ? `${location.protocol}//${location.hostname}:5173` : location.origin))
@@ -182,6 +199,42 @@ function ouvrirInspecteur(destination: URL) {
   };
   window.addEventListener("message", recevoir);
   window.setTimeout(() => window.removeEventListener("message", recevoir), 15000);
+}
+
+/**
+ * Other groups' frontends: plain links, nothing else. No token, no postMessage, no opener
+ * (rel="noopener noreferrer"): each frontend logs in on its own with its own client.
+ */
+function PartnerSpaces({ partners }: { partners: PartnerSpace[] }) {
+  return (
+    <section className="partner-section" aria-labelledby="partner-heading">
+      <h2 id="partner-heading" className="partner-heading">
+        Vos autres plateformes
+      </h2>
+      <p className="partner-intro">
+        Ces services sont gérés par les autres équipes de la plateforme et s’ouvrent dans un nouvel onglet.
+      </p>
+      <div className="space-grid partner-grid">
+        {partners.map((partner) => (
+          <a
+            className="space-card space-card-slate partner-card"
+            key={partner.url}
+            href={partner.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <p className="space-category">{partner.category}</p>
+            <h3 className="space-title">{partner.title}</h3>
+            <p className="space-description">{partner.description}</p>
+            <span className="space-action">
+              Ouvrir
+              <span aria-hidden="true">↗</span>
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 export default function App() {
@@ -298,7 +351,7 @@ export default function App() {
         event.preventDefault();
         rememberSpace(destination.path);
         if (destination.path === "/inspecteur-amo") ouvrirInspecteur(destinationEspace(destination.path));
-        else window.location.assign(destination.path);
+        else window.location.assign(destinationEspace(destination.path).href);
       }
     }
 
@@ -561,11 +614,15 @@ export default function App() {
           </div>
         )}
 
-        {pageState.status === "unauthorized" && (
+        {pageState.status === "unauthorized" && pageState.partners.length === 0 && (
           <div className="notice notice-empty" role="status">
             <h2>Accès non autorisé</h2>
             <p>Aucun espace n’est associé à votre compte.</p>
           </div>
+        )}
+
+        {pageState.status === "unauthorized" && pageState.partners.length > 0 && (
+          <PartnerSpaces partners={pageState.partners} />
         )}
 
         {pageState.status === "ready" && (
@@ -670,7 +727,7 @@ export default function App() {
                     <li key={`${activity.path}-${activity.title}`}>
                       <a
                         className={`recent-item recent-item-${activitySpace.accent}`}
-                        href={activity.path}
+                        href={destinationEspace(activity.path).href}
                         onClick={() => rememberSpace(activity.path)}
                       >
                         <span className="recent-item-icon" aria-hidden="true">
@@ -698,6 +755,10 @@ export default function App() {
                 })}
               </ul>
             </section>
+
+            {pageState.partners.length > 0 && (
+              <PartnerSpaces partners={pageState.partners} />
+            )}
           </>
         )}
       </section>

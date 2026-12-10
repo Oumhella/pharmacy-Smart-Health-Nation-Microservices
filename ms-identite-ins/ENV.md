@@ -103,13 +103,16 @@ Each client is created only if its redirect URIs are set. Rules for every URI:
 | `MDP_PORTAL_CLIENT_ID` | Optional | client id | `mdp-portal` | | G4 ms-mdp-clinique patient portal (Dossier médical). Keep the default. |
 | `MDP_PORTAL_REDIRECT_URIS` | **Check** | list of URLs | empty = not created | `http://172.16.1.224:5174/auth/callback` | Port 5174 on G4's LXC. Add its origin to the gateway's `CORS_ALLOWED_ORIGINS`. |
 | `MDP_PORTAL_POST_LOGOUT_REDIRECT_URIS` | Optional | list of URLs | empty | `http://172.16.1.224:5174/` | Page the browser returns to after `/connect/logout`. |
+| `RECHERCHE_UI_CLIENT_ID` | Optional | client id | `recherche-ui` | | G3 ms-recherche frontend (Chercheur / Comité spaces). Keep the default. |
+| `RECHERCHE_UI_REDIRECT_URIS` | **Check** | list of URLs | empty = not created | `http://172.16.1.223:5177/auth/callback` | Port 5177 on G3's LXC (to confirm with them). Add its origin to the gateway's `CORS_ALLOWED_ORIGINS`. The selector's Chercheur / Comité tiles link to this frontend. |
+| `RECHERCHE_UI_POST_LOGOUT_REDIRECT_URIS` | Optional | list of URLs | empty | `http://172.16.1.223:5177/` | Page the browser returns to after `/connect/logout`. |
 
 ### Token lifetimes (Advanced, not in `.env.example`)
 
 | Variables | Allowed values | Default | Guidelines |
 |---|---|---|---|
-| `DEV_CLIENT_ACCESS_TOKEN_TTL`, `DEV_BACKOFFICE_CLIENT_ACCESS_TOKEN_TTL`, `ENTREPOT_CLIENT_ACCESS_TOKEN_TTL`, `DPI_INGEST_CLIENT_ACCESS_TOKEN_TTL`, `MDP_CLINIQUE_CLIENT_ACCESS_TOKEN_TTL`, `MACERT_SOC_CLIENT_ACCESS_TOKEN_TTL`, `CERTIFICATION_DM_IA_CLIENT_ACCESS_TOKEN_TTL`, `IDENTITE_INS_CLIENT_ACCESS_TOKEN_TTL`, `IA_FRAUDE_CLIENT_ACCESS_TOKEN_TTL`, `CITIZEN_MULTILINGUAL_CLIENT_ACCESS_TOKEN_TTL`, `PHARMACY_SENTINEL_SERVICE_CLIENT_ACCESS_TOKEN_TTL`, `HEALTH_DATA_EXCHANGE_CLIENT_ACCESS_TOKEN_TTL`, `SENTINEL_ACCESS_TOKEN_TTL`, `G1_PORTAL_ACCESS_TOKEN_TTL`, `SUPERVISION_ACCESS_TOKEN_TTL`, `MACERT_FRONT_ACCESS_TOKEN_TTL`, `MDP_PORTAL_ACCESS_TOKEN_TTL` | duration | `15m` | How long an access token works. Keep `15m`: a removed role or a deactivated account takes effect within that time. Do not deploy a short value used for testing (such as `2m`). |
-| `SENTINEL_REFRESH_TOKEN_TTL`, `G1_PORTAL_REFRESH_TOKEN_TTL`, `SUPERVISION_REFRESH_TOKEN_TTL`, `MACERT_FRONT_REFRESH_TOKEN_TTL`, `MDP_PORTAL_REFRESH_TOKEN_TTL` | duration | `8h` | A browser session left unused this long must log in again. Each refresh gives a new refresh token. `8h` covers a working day. |
+| `DEV_CLIENT_ACCESS_TOKEN_TTL`, `DEV_BACKOFFICE_CLIENT_ACCESS_TOKEN_TTL`, `ENTREPOT_CLIENT_ACCESS_TOKEN_TTL`, `DPI_INGEST_CLIENT_ACCESS_TOKEN_TTL`, `MDP_CLINIQUE_CLIENT_ACCESS_TOKEN_TTL`, `MACERT_SOC_CLIENT_ACCESS_TOKEN_TTL`, `CERTIFICATION_DM_IA_CLIENT_ACCESS_TOKEN_TTL`, `IDENTITE_INS_CLIENT_ACCESS_TOKEN_TTL`, `IA_FRAUDE_CLIENT_ACCESS_TOKEN_TTL`, `CITIZEN_MULTILINGUAL_CLIENT_ACCESS_TOKEN_TTL`, `PHARMACY_SENTINEL_SERVICE_CLIENT_ACCESS_TOKEN_TTL`, `HEALTH_DATA_EXCHANGE_CLIENT_ACCESS_TOKEN_TTL`, `SENTINEL_ACCESS_TOKEN_TTL`, `G1_PORTAL_ACCESS_TOKEN_TTL`, `SUPERVISION_ACCESS_TOKEN_TTL`, `MACERT_FRONT_ACCESS_TOKEN_TTL`, `MDP_PORTAL_ACCESS_TOKEN_TTL`, `RECHERCHE_UI_ACCESS_TOKEN_TTL` | duration | `15m` | How long an access token works. Keep `15m`: a removed role or a deactivated account takes effect within that time. Do not deploy a short value used for testing (such as `2m`). |
+| `SENTINEL_REFRESH_TOKEN_TTL`, `G1_PORTAL_REFRESH_TOKEN_TTL`, `SUPERVISION_REFRESH_TOKEN_TTL`, `MACERT_FRONT_REFRESH_TOKEN_TTL`, `MDP_PORTAL_REFRESH_TOKEN_TTL`, `RECHERCHE_UI_REFRESH_TOKEN_TTL` | duration | `8h` | A browser session left unused this long must log in again. Each refresh gives a new refresh token. `8h` covers a working day. |
 
 ## 6. First platform administrator
 

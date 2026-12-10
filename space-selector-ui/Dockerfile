@@ -13,6 +13,14 @@ ARG VITE_GATEWAY_URL
 ARG VITE_OIDC_CLIENT_ID=g1-portal
 # Where the "Inspecteur AMO" tile opens g1-portal-ui.
 ARG VITE_G1_PORTAL_URL
+# Other groups' frontends (plain links on the selector). Empty: the shared deployment plan's addresses.
+ARG VITE_PHARMACY_SENTINEL_URL
+ARG VITE_SUPERVISION_URL
+ARG VITE_MACERT_SOC_URL
+ARG VITE_MDP_PORTAL_URL
+ARG VITE_G5_PORTAL_URL
+# G3 recherche-ui (Chercheur / Comité tiles, plain links). Empty: http://172.16.1.223:5177.
+ARG VITE_RECHERCHE_UI_URL
 RUN test -n "$VITE_GATEWAY_URL" || { echo "build arg VITE_GATEWAY_URL is required" >&2; exit 1; }
 RUN npm run build
 

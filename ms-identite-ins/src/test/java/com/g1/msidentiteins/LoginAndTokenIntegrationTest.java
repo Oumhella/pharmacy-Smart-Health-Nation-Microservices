@@ -495,6 +495,36 @@ class LoginAndTokenIntegrationTest {
         assertThat(location(noPkce)).as(noPkce.body()).startsWith(portal).contains("error=");
     }
 
+    /** G3's recherche-ui (Chercheur / Comité spaces): public client recherche-ui, dev port 5177. */
+    @Test
+    void rechercheUiLetsAResearcherLogInWithPkce() throws Exception {
+        String front = "http://localhost:5177/auth/callback";
+        String cin = cin(20);
+        String email = "recherche.ui." + RUN + "@example.ma";
+        for (String path : new String[] {"chercheurs", "membres-comite-recherche"}) {
+            assertThat(api("POST", "/api/v1/ins/comptes/" + path, """
+                    {"nom": "Recherche", "prenom": "Test", "cin": "%s", "email": "%s"}
+                    """.formatted(cin, email)).statusCode()).isEqualTo(201);
+        }
+        var start = openLoginPage("recherche-ui", front, null);
+        PkceCode code = authorize(start, cin, email, true);
+        assertThat(code).isNotNull();
+        HttpResponse<String> token = publicForm("/oauth2/token", "grant_type=authorization_code&client_id=recherche-ui&code="
+                + code.code() + "&redirect_uri=" + enc(front) + "&code_verifier=" + code.verifier());
+        assertThat(token.statusCode()).as(token.body()).isEqualTo(200);
+        JsonNode body = objectMapper.readTree(token.body());
+        assertThat(claims(body.path("access_token").asText()).path("roles").toString())
+                .contains("CHERCHEUR", "COMITE_RECHERCHE");
+        HttpResponse<String> refreshed = publicForm("/oauth2/token",
+                "grant_type=refresh_token&client_id=recherche-ui&refresh_token=" + enc(body.path("refresh_token").asText()));
+        assertThat(refreshed.statusCode()).as(refreshed.body()).isEqualTo(200);
+        HttpResponse<String> logout = start.getKey().client().send(htmlGet(url("/connect/logout?id_token_hint="
+                + enc(objectMapper.readTree(refreshed.body()).path("id_token").asText())
+                + "&client_id=recherche-ui&post_logout_redirect_uri=" + enc("http://localhost:5177/"))), HttpResponse.BodyHandlers.ofString());
+        assertThat(logout.statusCode()).as(logout.body()).isEqualTo(302);
+        assertThat(location(logout)).isEqualTo("http://localhost:5177/");
+    }
+
     /** The G1 frontends' public client: space-selector-ui logs in on its own return URL (dev: port 5174). */
     @Test
     void g1PortalPublicClientLogsInAndRefreshesOnItsOwnClientOnly() throws Exception {

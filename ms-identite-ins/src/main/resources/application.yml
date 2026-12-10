@@ -137,6 +137,12 @@ identity:
       post-logout-redirect-uris: ${MDP_PORTAL_POST_LOGOUT_REDIRECT_URIS:}
       access-token-ttl: ${MDP_PORTAL_ACCESS_TOKEN_TTL:15m}
       refresh-token-ttl: ${MDP_PORTAL_REFRESH_TOKEN_TTL:8h}  # rotated at each use
+    recherche-ui:                     # G3 ms-recherche frontend (Chercheur / Comité spaces): public client
+      client-id: ${RECHERCHE_UI_CLIENT_ID:recherche-ui}
+      redirect-uris: ${RECHERCHE_UI_REDIRECT_URIS:}
+      post-logout-redirect-uris: ${RECHERCHE_UI_POST_LOGOUT_REDIRECT_URIS:}
+      access-token-ttl: ${RECHERCHE_UI_ACCESS_TOKEN_TTL:15m}
+      refresh-token-ttl: ${RECHERCHE_UI_REFRESH_TOKEN_TTL:8h}  # rotated at each use
 
   # CIN + one-time-password login (every role except SUPER_ADMIN). The code is e-mailed through
   # SMTP_HOST; without it no code can be delivered (dev: logged instead, see application-dev.yml).
