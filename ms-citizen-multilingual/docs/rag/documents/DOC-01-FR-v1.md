@@ -7,7 +7,7 @@ Le portail citoyen est un site public d'information sur la santé publique. On p
 - Lire les alertes publiques validées, sur la page Alertes.
 - Choisir la langue de l'interface : français, arabe, darija ou amazigh.
 - Poser une question à l'assistant, accessible depuis toutes les pages avec le bouton « Besoin d'aide ? ».
-- Consulter une page Pharmacies, qui montre pour l'instant une recherche de démonstration.
+- Consulter la page Pharmacies, qui affiche les pharmacies transmises par Pharmacy Sentinel.
 
 ## Ce que le portail ne fait pas
 

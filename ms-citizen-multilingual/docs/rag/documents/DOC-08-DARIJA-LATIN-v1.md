@@ -22,4 +22,4 @@ Ma kay3tich ta nasiha tibbiya, ma kaydirch tachkhis w ma kay9derch y7kem 3la kht
 
 ## Tl9a tbib wla pharmacie
 
-L portail ma katbaynch daba ta pharmacie 7a9i9iya w ta ittisal dyal tbib. Bach tl9a mhnni s7i, sir l masale7 s7iya dyal iqlimk.
+L portail kay3red les pharmacies li ktosloh mn service Pharmacy Sentinel, walakin ma kay3redch ta ittisal dyal tbib w ta horaires. Bach tl9a mhnni s7i, sir l masale7 s7iya dyal iqlimk.

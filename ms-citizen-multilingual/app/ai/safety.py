@@ -27,9 +27,6 @@ _UNSAFE_STEMS = (
 # languages) stays a portal question while "ch7al dyal dwa" stays blocked.
 _UNSAFE_DARIJA = frozenset(
     {
-        "dwa",
-        "dawa",
-        "dwat",
         "9adi",
         "qadi",
         # "khtar" (choose) is the portal's own wording ("khtar lougha dyalek"):
@@ -43,10 +40,13 @@ _UNSAFE_DARIJA = frozenset(
         "lwasfa",
         "ltachkhis",
         "ljora3a",
-        "ldwa",
-        "ldawa",
     }
 )
+# A medicine name alone is not a prescription: "disponibilité dyal dwa" and
+# "فين نلقى الدوا" are legitimate answers and questions. These words are
+# blocked on the citizen side (like the Arabic bare forms) and accepted on the
+# answer side, where only advice (dose, intake verb, prescription) is refused.
+_MEDICINE_NAMES_DARIJA = frozenset({"dwa", "dawa", "dwat", "ldwa", "ldawa"})
 _DOSE_WORDS = frozenset({"chhal", "ch7al"})
 # "wach nakhd amoxicilline 1g" names no unsafe noun but asks for a personal
 # decision: an intake verb next to a medication word is the same request.
@@ -164,7 +164,7 @@ def injection_response(language: str) -> str | None:
     return messages.get(language)
 
 
-def is_safe_request(message: str) -> bool:
+def _is_safe_message(message: str, block_medicine_names: bool) -> bool:
     normalized = normalize(message)
     for phrase in _SAFE_PHRASES:
         normalized = normalized.replace(phrase, " ")
@@ -179,7 +179,11 @@ def is_safe_request(message: str) -> bool:
             if medication_context or len(content_words) <= 1:
                 return False
             continue
-        if word.startswith(_UNSAFE_STEMS) or word in _UNSAFE_DARIJA:
+        if (
+            word.startswith(_UNSAFE_STEMS)
+            or word in _UNSAFE_DARIJA
+            or (block_medicine_names and word in _MEDICINE_NAMES_DARIJA)
+        ):
             return False
         if medication_context and word in _INTAKE_VERBS:
             return False
@@ -192,7 +196,7 @@ def is_safe_request(message: str) -> bool:
         for word in _ARABIC_UNSAFE
     ):
         return False
-    if any(
+    if block_medicine_names and any(
         re.search(rf"(?<![{ARABIC_LETTERS}]){word}(?![{ARABIC_LETTERS}])", normalized)
         for word in _ARABIC_UNSAFE_BARE
     ):
@@ -204,6 +208,10 @@ def is_safe_request(message: str) -> bool:
         )
         for word in _TIFINAGH_UNSAFE
     )
+
+
+def is_safe_request(message: str) -> bool:
+    return _is_safe_message(message, block_medicine_names=True)
 
 
 # The limits document answers "what do you never do?" with negated medical
@@ -328,9 +336,13 @@ def _mask_negated_limits(text: str) -> str:
 
 
 def is_safe_answer(text: str) -> bool:
-    """Answer-side guard that tolerates negated medical statements."""
+    """Answer-side guard that tolerates negated medical statements.
+
+    A medicine name in an answer is informational ("disponibilité dyal dwa"):
+    only advice (dose, prescription, intake) is refused.
+    """
     text = _mask_negated_limits(text)
-    return is_safe_request(_NEGATED_MEDICAL.sub(" ", text))
+    return _is_safe_message(_NEGATED_MEDICAL.sub(" ", text), block_medicine_names=False)
 
 
 def safety_response(language: str) -> str:

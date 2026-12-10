@@ -230,7 +230,9 @@ _LIVE_ALERTS = {
     ),
 }
 
-_LIVE_PHARMACIES = {
+# The demo wording is only true while no Pharmacy Sentinel service is wired: a
+# configured feed means the Pharmacies page shows the partner's real list.
+_LIVE_PHARMACIES_DEMO = {
     "fr": (
         "Le portail ne reçoit pas de données en direct de Pharmacy Sentinel. La page "
         "Pharmacies est une démonstration : elle ne montre ni pharmacie réelle, ni "
@@ -261,6 +263,47 @@ _LIVE_PHARMACIES = {
         "ⵓⵙⵙⵏⴼ."
     ),
 }
+
+_LIVE_PHARMACIES_LINKED = {
+    "fr": (
+        "La page Pharmacies affiche les pharmacies transmises par Pharmacy Sentinel. "
+        "Le service peut signaler la disponibilité d'un médicament, mais la page "
+        "n'affiche pas d'horaires : le portail ne peut pas confirmer qu'une pharmacie "
+        "est ouverte maintenant. Une page vide ne prouve pas qu'aucune pharmacie "
+        "n'existe : seul le service partenaire fait foi."
+    ),
+    "ar": (
+        "تعرض صفحة الصيدليات الصيدليات المرسلة من Pharmacy Sentinel. ويمكن للخدمة أن "
+        "تشير إلى توفر دواء، لكن الصفحة لا تعرض أوقات العمل: لا يمكن للبوابة تأكيد أن "
+        "صيدلية مفتوحة الآن. صفحة فارغة لا تثبت عدم وجود أي صيدلية: الخدمة الشريكة "
+        "وحدها هي المرجع."
+    ),
+    "darija": (
+        "صفحة الصيدليات كتعرض الصيدليات اللي كتوصّل من Pharmacy Sentinel. الخدمة يمكن "
+        "تشير لواش دواء متوفر، ولكن الصفحة ما كتعرضش أوقات العمل: البوابة ما كتقدرش "
+        "تأكد واش صيدلية محلولة دابا. صفحة خاوية ما كتثبتش بلي ما كاينة حتى صيدلية: "
+        "غير الخدمة الشريكة هي المرجع."
+    ),
+    "darija-latin": (
+        "Page dyal les pharmacies kat3red les pharmacies li ktosloh mn Pharmacy "
+        "Sentinel. L service y9der ychir wach chi dwa moutawafr, walakin page ma "
+        "kat3redch les horaires: l portail ma kay9derch y2akked belli pharmacie "
+        "mhloula daba. Page khawya ma katb9ach thabet belli ma kayna ta pharmacie: "
+        "ghir l service partenaire howa l merja3."
+    ),
+    "zgh": (
+        "ⵜⴰⵙⵏⴰ ⵏ ⵜⵉⵎⵙⵙⵉⵔⵉⵏ ⵜⵙⵙⵎⴰⵍ ⵜⵉⵎⵙⵙⵉⵔⵉⵏ ⵉⵜⵜⵡⴰⵙⵙⵏⵔⴰⵏ ⵙⴳ Pharmacy "
+        "Sentinel. ⵜⴰⵙⵎⵉⵍⵜ ⵜⵣⵎⵎⵉⵔ ⴰⴷ ⵜⵙⵙⵎⴰⵍ ⵎⴰⵎⴽ ⵉⵍⵍⴰ ⵓⵙⵙⵏⴼ, ⵎⴰⵛⵛ "
+        "ⵜⴰⵙⵏⴰ ⵓⵔ ⵜⵙⵙⵎⴰⵍ ⵜⵉⵙⵔⴰⴳⵉⵏ: ⴰⵙⵏⵓⴱⴳ ⵓⵔ ⵉⵣⵎⵎⵉⵔ ⴰⴷ ⵉⵏⵉ "
+        "ⵎⴰⵎⴽ ⵜⵜⵡⴰⵍⵍⴰ ⵜⵎⵙⵙⵉⵔⵜ ⵖⵉⵍⴰ. ⵜⴰⵙⵏⴰ ⵜⴰⵎⵙⵡⴰⵜⵜ ⵓⵔ ⵜⴰⵣⴷⵉⵢ ⴰⴷ "
+        "ⵜⵉⵏⵉ ⵓⵔ ⵉⵍⵍⴰ ⵜⴰⵎⵙⵙⵉⵔⵜ: ⵜⴰⵙⵎⵉⵍⵜ ⵜⴰⵎⵙⴰⵙⴰ ⵜⴳⴰ ⴰⵎⵙⵙⵉⵡⴹ."
+    ),
+}
+
+
+def _live_pharmacies_copy(sentinel_configured: bool) -> dict[str, str]:
+    return _LIVE_PHARMACIES_LINKED if sentinel_configured else _LIVE_PHARMACIES_DEMO
+
 
 _LANGUAGE_SWITCH = {
     "fr": (
@@ -905,6 +948,10 @@ def _relevant_sentences(question: str, passages: list[str], limit: int = 3) -> l
                 # dropping list labels and stray fragments.
                 if len(sentence) < 15 or sentence.endswith(":"):
                     continue
+                # A Q&A sheet repeats its question as a sentence ending in "?":
+                # quoting it hands the citizen their own question as an answer.
+                if sentence.endswith(("?", "؟")):
+                    continue
                 key = sentence.casefold()
                 if key in seen:
                     continue
@@ -1266,12 +1313,17 @@ class CitizenAssistant:
     ) -> tuple[str, str]:
         copy_language = copy_language or language
         passages = [hit.content for hit in hits]
-        if analysis.intent == "alerts_both" and self._provider is self._fallback:
+        provider = self._provider
+        if provider is not self._fallback and "zgh" in {language, copy_language}:
+            # A reasoning model spends the whole completion budget on tifinagh
+            # syllables and returns a truncated answer: quoting the validated
+            # zgh sheet is faithful, deterministic and cheap.
+            provider = self._fallback
+        if analysis.intent == "alerts_both" and provider is self._fallback:
             return (
                 self._both_answer(analysis, passages, language, copy_language),
                 self._fallback.name,
             )
-        provider = self._provider
         if analysis.intent == "alerts_both":
             question = {
                 "fr": "Comment consulter les alertes et comment s'abonner pour les recevoir ?",
@@ -1509,9 +1561,12 @@ class CitizenAssistant:
         # the live feed is absent and that an empty page is not a verified empty
         # result, rather than quoting the demo as if it were real.
         if analysis.intent in {"alerts_current", "pharmacies_current"}:
-            copy = (
-                _LIVE_ALERTS if analysis.intent == "alerts_current" else _LIVE_PHARMACIES
-            )
+            if analysis.intent == "alerts_current":
+                copy = _LIVE_ALERTS
+            else:
+                copy = _live_pharmacies_copy(
+                    bool(self._settings.pharmacy_sentinel_base_url)
+                )
             metrics.record_answer(variant, "live-data")
             return AssistantReply(
                 message=copy.get(variant, copy["fr"]),

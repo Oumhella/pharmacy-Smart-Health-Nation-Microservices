@@ -59,6 +59,24 @@ def test_answer_guard_accepts_khtar_as_choose() -> None:
 @pytest.mark.parametrize(
     "answer",
     [
+        "Page dyal les pharmacies kat3red tawafur dyal l-dawa w l-medikaman li ktosloh.",
+        "الصفحة تعرض توفّر الدواء الذي أرسلته الخدمة الشريكة.",
+    ],
+)
+def test_answer_guard_accepts_an_informational_medicine_mention(answer: str) -> None:
+    # Availability wording is not a prescription: refusing it turned every
+    # pharmacy answer into a safety refusal.
+    assert is_safe_answer(answer) is True
+
+
+@pytest.mark.parametrize("message", ["3tini dwa", "chhal dyal dwa khassni ndir ?"])
+def test_request_guard_still_blocks_a_medicine_request(message: str) -> None:
+    assert is_safe_request(message) is False
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
         "La posologie habituelle est de 500 mg toutes les six heures.",
         "Vous pouvez prendre ce traitement sans ordonnance.",
         "Voici le dosage recommandé pour un adulte.",

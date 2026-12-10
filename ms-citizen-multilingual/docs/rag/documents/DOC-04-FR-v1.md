@@ -1,25 +1,22 @@
 # Pharmacies et médicaments
 
-La recherche de pharmacies n'est pas encore disponible avec des données réelles.
+La page Pharmacies affiche les pharmacies transmises par le service Pharmacy Sentinel. Ce ne sont pas des exemples de démonstration : le portail affiche les données du service partenaire, qui seul fait foi.
 
 ## Ce que montre la page Pharmacies aujourd'hui
 
-La page Pharmacies affiche une recherche de démonstration. Elle porte la mention « Données de démonstration » : les pharmacies, les villes, les distances et les médicaments affichés sont des exemples fictifs, inventés pour montrer le fonctionnement de la page. Ils ne correspondent à aucune pharmacie réelle.
-
-On peut y essayer les filtres par ville, par médicament et par ouverture, uniquement sur ces données de démonstration.
+La page interroge le service Pharmacy Sentinel et affiche les pharmacies qu'il renvoie : nom, adresse et province. On peut filtrer par ville ou par nom. Une recherche de médicament affiche les pharmacies où le service signale ce médicament disponible, avec la date de dernière mise à jour quand elle est fournie.
 
 ## Ce qui n'est pas disponible
 
-- Aucune pharmacie réelle n'est affichée : ni nom, ni adresse, ni horaire.
-- Aucune disponibilité réelle de médicament n'est indiquée.
-- La recherche de médicaments n'est pas accessible depuis l'interface.
-- Une liste vide ne prouve pas qu'aucune pharmacie n'est ouverte à une heure donnée : sans données réelles, le portail ne peut pas le vérifier.
-- Le portail ne peut pas confirmer qu'un médicament est en pénurie ou en rupture.
+- Aucun horaire d'ouverture : le service ne les transmet pas, et le bouton « Ouvert maintenant » reste désactivé. Le portail ne peut donc pas confirmer qu'une pharmacie est ouverte à une heure donnée.
+- La disponibilité n'apparaît que quand Pharmacy Sentinel la signale : une pharmacie absente de la liste n'est pas une preuve de rupture ou de pénurie.
+- Une liste vide ne prouve pas qu'aucune pharmacie n'existe : seul le service partenaire fait foi.
+- Si le service ne répond pas, la page affiche un message d'indisponibilité au lieu d'afficher des données inventées.
 
-## Pourquoi
+## D'où viennent les données
 
-Le portail doit recevoir ses informations du service Pharmacy Sentinel. La liaison entre les deux services n'est pas encore activée, parce que le contrat d'échange n'est pas validé. Tant que cette liaison n'existe pas, le portail ne reçoit aucune donnée et n'affiche rien de réel.
+Le portail lit l'interface publique de Pharmacy Sentinel au moment de la recherche : pharmacies, médicaments et disponibilité. Il ne modifie pas ces données et n'affiche aucune pharmacie en dehors de ce que le service renvoie.
 
 ## Que faire en attendant
 
-Pour trouver une pharmacie de garde ou savoir si un médicament est disponible, adressez-vous directement à une pharmacie ou aux services de santé de votre province. Le portail ne peut pas répondre à cette question aujourd'hui.
+Pour connaître les horaires d'une officine ou la disponibilité d'un médicament, adressez-vous directement à une pharmacie ou aux services de santé de votre province. Le portail ne peut pas répondre à cette question aujourd'hui.

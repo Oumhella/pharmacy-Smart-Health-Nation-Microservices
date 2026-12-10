@@ -65,7 +65,7 @@ Mise à jour du 5 décembre 2026 : les sujets 5 et 6, en français comme dans le
 | Relecteur natif | à désigner |
 | Validateur | à désigner par le groupe |
 | Statut | à relire |
-| Source des faits | `frontend/src/App.tsx` (page Pharmacies, données de démonstration, mention « Données de démonstration ») ; `app/sentinel.py` ; `app/routers.py` (`GET /pharmacies`, `GET /medications`) |
+| Source des faits | `frontend/src/App.tsx` (page Pharmacies, lecture de `GET /pharmacies` et `GET /medications`, mention « Données Pharmacy Sentinel ») ; `app/sentinel.py` ; `app/routers.py` |
 | Date de prochaine relecture | à fixer par le groupe |
 
 ## DOC-05-FR-v1 — Abonnements et notifications

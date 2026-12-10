@@ -353,6 +353,9 @@ _CONCEPT_SURFACES: dict[str, tuple[str, ...]] = {
         "التسمم",
         "تسمم",
         "ⵜⴰⵡⴰⵍⴰ",
+        # The sheet spells "ⵓⵟⵟⵓⵏⵏⵏ"; a citizen writes "ⵜⵡⴰⵍⴰ" without the
+        # initial ⴰ, so both forms must reach the emergency sheet.
+        "ⵜⵡⴰⵍⴰ",
     ),
     # "Je suis pharmacien, je veux intégrer ma pharmacie" is the Dev 2
     # application flow: it must reach its own sheet instead of the Pharmacies
@@ -666,7 +669,7 @@ _CANONICAL: dict[str, dict[str, tuple[str, ...]]] = {
         "fr": ("numeros urgence secours samu",),
         "ar": ("أرقام الطوارئ الإسعاف",),
         "darija": ("ar9am tawari أرقام الطوارئ",),
-        "zgh": ("ⵓⵟⵟⵓⵏⵏⵏ ⵜⵡⴰⵍⴰ",),
+        "zgh": ("ⵓⵟⵟⵓⵏⵏⵏ ⵜⵡⴰⵍⴰ", "ⵜⵡⴰⵍⴰ", "ⵓⵟⵟⵓⵏⵏ"),
     },
     "integration": {
         "fr": ("integrer pharmacie privee Sentinel",),

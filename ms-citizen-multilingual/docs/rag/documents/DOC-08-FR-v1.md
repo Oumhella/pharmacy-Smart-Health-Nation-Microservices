@@ -22,4 +22,4 @@ L'assistant ne donne aucun conseil médical, ne pose aucun diagnostic et ne peut
 
 ## Trouver un médecin ou une pharmacie
 
-Le portail n'affiche aujourd'hui aucune pharmacie réelle et aucun contact de médecin. Pour trouver un professionnel de santé, adressez-vous aux services de santé de votre province.
+Le portail affiche les pharmacies transmises par Pharmacy Sentinel, mais aucun contact de médecin et aucun horaire d'ouverture. Pour trouver un professionnel de santé, adressez-vous aux services de santé de votre province.

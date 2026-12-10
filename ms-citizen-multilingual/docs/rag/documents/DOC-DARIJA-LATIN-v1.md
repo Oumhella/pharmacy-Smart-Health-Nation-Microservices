@@ -9,7 +9,7 @@ Chno t9der dir l portail daba:
 - T9ra les alertes 3omomiya li msadeq 3lihom f safha les alertes.
 - Tkhtar lougha l wajihat: fransiya, 3arabiya, darija wla tamazight.
 - Tsowel l assistant mn ay safha b l btton «7tajt msa3da?».
-- Tchof safha les pharmacies li kaybayn daba 7it b7t tajribi.
+- Tchof safha les pharmacies li kat3red les pharmacies li ktosloh mn service Pharmacy Sentinel.
 
 Chno ma katdirch l portail:
 
@@ -42,7 +42,7 @@ L alerte 3omomiya hiya risala ma3lomat 3la s7a 3omomiya mwajha l skan iqlim. Fih
 
 Shkon kaynshar l alerte: les alertes kayntjhom w kaymsadeq 3lihom service Pharmacy Sentinel. L portail ma katnsharch hiya b nafsha: ghir kat3red les alertes li sbeq w tmsadeq 3lihom w tnachro. Alerte ma msadeqch 3liha ma kaybanch abadan.
 
-Chno kat3red l portail daba: safha les alertes kat3red ghir les alertes validees w li ktosloh b s7i7 l l portail. Ma dam rabt m3a Pharmacy Sentinel mazal ma tf3elch, l portail ma kaytwaslohch ta flux direct dyal les alertes: dakhchi 3lach safha khawya ma katbeyyench belli ma kayn ta alerte, 7it l portail ma kay9derch yt7a99a9 mn daba. Risala «ma kayn ta alerte motawafra» kat3ni ghir belli ma 3andha ma t3red f had l 7ala.
+Chno kat3red l portail daba: safha les alertes kat3red ghir les alertes validees w li ktosloh b s7i7 l l portail. Ma dam service Pharmacy Sentinel mazal ma kay3tich wajihat 3omomiya dyal les alertes, l portail ma kaytwaslohch ta flux direct dyal les alertes: dakhchi 3lach safha khawya ma katbeyyench belli ma kayn ta alerte, 7it l portail ma kay9derch yt7a99a9 mn daba. Risala «ma kayn ta alerte motawafra» kat3ni ghir belli ma 3andha ma t3red f had l 7ala.
 
 Kifach ttwassel b alerte: l abonnement f les alertes kayn f safha «les alertes» b btton «M'abonner aux alertes», b 2 qanawat: SMS w email. Koul qana katlob ittisal (r9m tilifon l SMS wla 3onwan email). Ma kayn ta risala katsift b s7i7 daba, l irsal m7aka.
 
@@ -54,23 +54,20 @@ Chno machi alerte rasmiya:
 
 ## 4. Les pharmacies w l medikaman
 
-L b7t 3la les pharmacies mazal ma kaynch b ma3lomat 7a9i9iya.
+Safha les pharmacies kat3red les pharmacies li ktosloh mn service Pharmacy Sentinel. Machi amthila demo dyal l portail: l portail kay3red ma3lomat service partenaire, w howa ghir li merja3.
 
-Chno kaybayn safha les pharmacies daba: safha les pharmacies kat3red b7t tajribi, w 3liha 3alama «ma3lomat tajribiya»: les pharmacies, l mdon, l masafat w l medikaman li kaybano amthila khayaliya, msnou3a bach twarri kifach katkhdem safha. Ma ktatabeq ta pharmacie 7a9i9iya.
-
-Kifach n9eleb 3la pharmacie: t9der tjerreb les filtres 7sab l mdina, 7sab l medikaman w 7sab l ftou7, ghir 3la had l ma3lomat tajribiya. Wach n7dded l mdina f l recherche? Iye, t9der tkhtar l mdina mn l filtre, walakin ghir 3la l ma3lomat tajribiya.
+Chno kaybayn safha daba: safha katsowel service Pharmacy Sentinel w kat3red les pharmacies li kayrje3: ism, 3onwan w iqlim. T9der tfiltrer 7sab l mdina wla l ism. W l b7t 3la dwa kay3red les pharmacies li service kychir belli dwa moutawafr fihom, m3a tarikh akhir ta7dith ila kayn.
 
 Chno ma kaynch:
 
-- Ma kayna ta pharmacie 7a9i9iya: la ism, la 3onwan, la twa9it.
-- Ma kayna ta tawafur 7a9i9i dyal l medikaman.
-- L b7t 3la l medikaman ma kaynch f l wajihat.
-- Lista khawya ma katbeyyench belli ma kayna ta pharmacie mhloula f chi wa9t: bla ma3lomat 7a9i9iya l portail ma kay9derch yt7a99a9 mn dakhchi.
-- L portail ma kay9derch y2akked belli chi dwa fih penurie wla rupture.
+- Ma kayna ta twa9it dyal l 3amal: service ma kaysifthach, w btton «mhloula daba» kaybqa m3ettel. Dakhchi 3lach l portail ma kay9derch y2akked belli pharmacie mhloula f chi wa9t.
+- Tawafur ma kaybanch ila mli kychir lih Pharmacy Sentinel: pharmacie ma banatch f lista machi dalil 3la penurie wla rupture.
+- Lista khawya ma katbeyyench belli ma kayna ta pharmacie: ghir service partenaire howa l merja3.
+- Ila service ma jawebch, safha kat3red risala dyal indisponibilité blast ma t3red ma3lomat mkhtar3a.
 
-3lach: l portail khassha twsylha l ma3lomat mn service Pharmacy Sentinel. Rabt bin l jouj services mazal ma tf3elch 7it l 3a9d dyal tabadol ma tmsadeqch 3lih. 7ta ma kaynch had rabt, l portail ma katwselha ta ma3lomat w ma katbaynch walou 7a9i9i.
+Mnin katji l ma3loma: l portail kay9ra l wajihat 3omomiya dyal Pharmacy Sentinel f wa9t l b7t: les pharmacies, l medikaman w tawafur. Ma kaybeddelch had l ma3lomat w ma kay3redch ta pharmacie barra mn li kayrje3 service.
 
-Chno dir f l intizar: bach tl9a pharmacie dyal l 7irasa wla t3ref wach medikaman motawafar, sir direct l pharmacie wla l masale7 s7iya dyal iqlimk. L portail ma t9derch tjaweb 3la had so2al daba.
+Chno dir f l intizar: bach t3ref les horaires dyal pharmacie wla wach medikaman motawafar, sir direct l pharmacie wla l masale7 s7iya dyal iqlimk. L portail ma t9derch tjaweb 3la had so2al daba.
 
 ## 5. Abonnement, isharat w SMS
 
@@ -84,7 +81,7 @@ Chno kaywqe3 mn b3d l abonnement: l 7ala kay7eddadha server. L abonnement b SMS 
 
 Chno kaysift: wach les notifications kiytsiftou b s7i7? La, ma kayn ta risala katsift b s7i7 daba. L irsal m7aka: l nizam kaysjjel l 7adath f server, walakin ma katsel ta SMS w ta email l tilifon wla l boite email, w ma kayban walou f navigateur barra mn ta2kid l abonnement.
 
-Mli kaytsayeb ishar: l kol abonnement mf3el li kytabeq iqlim dyal l alerte li t3aljat. Alerte mn iqlim akhor wla alerte ma msadeqch 3liha ma katsayebch ishar, i3adat nafs l alerte ma katsayebch tikrar, w abonnement mlghi ma kaytwaslch b ishar jdid. Ma katsel ta alertes 7a9i9iya w ma kaytsayebch ta isharat 7a9i9iya 7ta ytf3el rabt m3a Pharmacy Sentinel.
+Mli kaytsayeb ishar: l kol abonnement mf3el li kytabeq iqlim dyal l alerte li t3aljat. Alerte mn iqlim akhor wla alerte ma msadeqch 3liha ma katsayebch ishar, i3adat nafs l alerte ma katsayebch tikrar, w abonnement mlghi ma kaytwaslch b ishar jdid. Ma katsel ta alertes 7a9i9iya w ma kaytsayebch ta isharat 7a9i9iya ma dam service mazal ma kay3tich flux dyal les alertes 3omomiya.
 
 Kifach tlghi l abonnement: l portail ma kay3tich btton dyal désabonnement; l abonnement ymken l 7adhf dyalo 3abar wajihat l barmaja.
 

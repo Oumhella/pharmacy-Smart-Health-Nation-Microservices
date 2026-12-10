@@ -27,6 +27,9 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.setenv("DATABASE_URL", "")
     monkeypatch.setenv("EMBEDDING_PROVIDER", "hashing")
+    # A local .env may point at a running Pharmacy Sentinel: these tests
+    # describe the demo wording, so the empty adapter must stay in force.
+    monkeypatch.setenv("PHARMACY_SENTINEL_BASE_URL", "")
     get_settings.cache_clear()
     reset_container()
     with TestClient(app) as test_client:

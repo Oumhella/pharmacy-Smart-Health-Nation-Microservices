@@ -18,6 +18,9 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.setenv("DATABASE_URL", "")
     monkeypatch.setenv("EMBEDDING_PROVIDER", "hashing")
+    # A local .env may point at a running Pharmacy Sentinel: tests still use
+    # the empty adapter so their expectations do not depend on a live service.
+    monkeypatch.setenv("PHARMACY_SENTINEL_BASE_URL", "")
     get_settings.cache_clear()
     reset_container()
     with TestClient(app) as test_client:
@@ -758,6 +761,122 @@ def test_groq_complete_answer_is_still_returned(monkeypatch: pytest.MonkeyPatch)
     provider = groq.GroqProvider("test-key", "openai/gpt-oss-120b")
 
     assert provider.generate("question", ["passage"], "fr") == "Réponse complète."
+
+
+def test_groq_retries_once_after_a_429(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The free tier answers 429 when the per-minute quota is reached: one
+    # retry after Retry-After must recover the answer instead of degrading to
+    # the local fallback.
+    import json as jsonlib
+    import urllib.error
+
+    from app.ai import groq
+
+    class FakeResponse:
+        def read(self) -> bytes:
+            return jsonlib.dumps(
+                {
+                    "choices": [
+                        {
+                            "message": {"content": "Réponse après reprise."},
+                            "finish_reason": "stop",
+                        }
+                    ]
+                }
+            ).encode("utf-8")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc_info) -> bool:
+            return False
+
+    calls = {"count": 0}
+    slept: list[float] = []
+
+    def fake_urlopen(*args, **kwargs):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise urllib.error.HTTPError(
+                groq.GROQ_URL, 429, "Too Many Requests", {"Retry-After": "0"}, None
+            )
+        return FakeResponse()
+
+    monkeypatch.setattr(groq.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(groq.time, "sleep", slept.append)
+    provider = groq.GroqProvider("test-key", "openai/gpt-oss-120b")
+
+    assert provider.generate("question", ["passage"], "fr") == "Réponse après reprise."
+    assert calls["count"] == 2
+    assert slept == [0.0]
+
+
+def test_groq_is_not_retried_on_other_http_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    import urllib.error
+
+    from app.ai import groq
+
+    calls = {"count": 0}
+
+    def fake_urlopen(*args, **kwargs):
+        calls["count"] += 1
+        raise urllib.error.HTTPError(groq.GROQ_URL, 401, "Unauthorized", {}, None)
+
+    monkeypatch.setattr(groq.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(groq.time, "sleep", lambda _seconds: None)
+    provider = groq.GroqProvider("test-key", "openai/gpt-oss-120b")
+
+    with pytest.raises(urllib.error.HTTPError):
+        provider.generate("question", ["passage"], "fr")
+    assert calls["count"] == 1
+
+
+def test_tifinagh_pharmacies_question_is_answered_from_the_zgh_sheet(
+    client: TestClient,
+) -> None:
+    # Groq truncates tifinagh answers: the service must quote the validated
+    # sheet instead, and must never quote the question line as an answer.
+    response = client.post(
+        "/api/v1/citizen/assistant/chat",
+        json={
+            "message": "ⵜⵉⵎⵙⵙⵉⵔⵉⵏ ⵎⴰⵎⴽ ⵉⵍⵍⴰⵏ ⴳ ⵓⵙⵏⵓⴱⴳ?",
+            "language": "zgh",
+        },
+    ).json()
+
+    assert response["language"] == "zgh"
+    assert response["provider"] == "local-fallback"
+    assert response["message"].strip()
+    assert response["sources"] and response["sources"][0]["document_id"] == "portal-docs-zgh"
+    lines = [line.strip() for line in response["message"].splitlines() if line.strip()]
+    assert not any(line.endswith(("?", "؟")) for line in lines)
+
+
+def test_tifinagh_emergency_question_reaches_the_emergency_sheet(
+    client: TestClient,
+) -> None:
+    # The sheet spells the heading with three ⵏ; a citizen writes «ⵜⵡⴰⵍⴰ».
+    response = client.post(
+        "/api/v1/citizen/assistant/chat",
+        json={"message": "ⵎⴰⵏⵉ ⵉⵍⵍⴰ ⵓⵟⵟⵓⵏⵏ ⵏ ⵜⵡⴰⵍⴰ?", "language": "zgh"},
+    ).json()
+
+    assert response["provider"] != "rag-refusal"
+    source_ids = {source["document_id"] for source in response["sources"]}
+    assert source_ids == {"portal-08-zgh"}
+    assert "15" in response["message"]
+
+
+def test_live_pharmacies_copy_depends_on_a_configured_feed() -> None:
+    from app.ai.service import _live_pharmacies_copy
+
+    demo = _live_pharmacies_copy(False)
+    linked = _live_pharmacies_copy(True)
+
+    assert set(demo) == set(linked) == {"fr", "ar", "darija", "darija-latin", "zgh"}
+    assert "démonstration" in demo["fr"]
+    assert "démonstration" not in linked["fr"]
+    assert "Pharmacy Sentinel" in linked["fr"]
 
 
 def test_darija_written_in_latin_letters_is_detected(client: TestClient) -> None:
