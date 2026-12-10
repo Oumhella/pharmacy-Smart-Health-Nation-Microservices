@@ -8,11 +8,13 @@ export type PharmacyMapItem = {
   name: string;
   city: string;
   area: string;
-  distance: string;
-  open: boolean;
+  distance?: string;
+  open: boolean | null;
+  isAvailable?: boolean | null;
   medicines: string[];
-  latitude: number;
-  longitude: number;
+  latitude?: number | null;
+  longitude?: number | null;
+  availabilityLastUpdatedAt?: string | null;
 };
 
 type PharmacyMapProps = {
@@ -21,9 +23,10 @@ type PharmacyMapProps = {
   onSelect: (id: string) => void;
   openLabel: string;
   closedLabel: string;
+  unknownLabel: string;
 };
 
-function MapViewport({ pharmacies }: { pharmacies: PharmacyMapItem[] }) {
+function MapViewport({ pharmacies }: { pharmacies: (PharmacyMapItem & { latitude: number; longitude: number })[] }) {
   const map = useMap();
 
   useEffect(() => {
@@ -39,19 +42,20 @@ function MapViewport({ pharmacies }: { pharmacies: PharmacyMapItem[] }) {
   return null;
 }
 
-function pharmacyIcon(open: boolean, selected: boolean) {
+function pharmacyIcon(open: boolean | null, selected: boolean) {
   return L.divIcon({
     className: "pharmacy-map-icon-wrapper",
-    html: `<span class="pharmacy-map-icon ${open ? "is-open" : "is-closed"} ${selected ? "is-selected" : ""}"><span>✚</span></span>`,
+    html: `<span class="pharmacy-map-icon ${open === true ? "is-open" : open === false ? "is-closed" : "is-unknown"} ${selected ? "is-selected" : ""}"><span>✚</span></span>`,
     iconSize: selected ? [48, 48] : [38, 38],
     iconAnchor: selected ? [24, 44] : [19, 35],
     popupAnchor: [0, -34],
   });
 }
 
-export default function PharmacyMap({ pharmacies, selectedId, onSelect, openLabel, closedLabel }: PharmacyMapProps) {
+export default function PharmacyMap({ pharmacies, selectedId, onSelect, openLabel, closedLabel, unknownLabel }: PharmacyMapProps) {
   const center: [number, number] = [35.5713, -5.3724];
-  const mapKey = useMemo(() => pharmacies.map((pharmacy) => pharmacy.id).join("-"), [pharmacies]);
+  const locatedPharmacies = pharmacies.filter((pharmacy) => Number.isFinite(pharmacy.latitude) && Number.isFinite(pharmacy.longitude));
+  const mapKey = useMemo(() => locatedPharmacies.map((pharmacy) => pharmacy.id).join("-"), [locatedPharmacies]);
 
   return (
     <div className="real-map" aria-label="Carte géographique des pharmacies">
@@ -60,11 +64,11 @@ export default function PharmacyMap({ pharmacies, selectedId, onSelect, openLabe
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <MapViewport pharmacies={pharmacies} />
-        {pharmacies.map((pharmacy) => (
+        <MapViewport pharmacies={locatedPharmacies as (PharmacyMapItem & { latitude: number; longitude: number })[]} />
+        {locatedPharmacies.map((pharmacy) => (
           <Marker
             key={pharmacy.id}
-            position={[pharmacy.latitude, pharmacy.longitude]}
+            position={[pharmacy.latitude!, pharmacy.longitude!]}
             icon={pharmacyIcon(pharmacy.open, pharmacy.id === selectedId)}
             eventHandlers={{ click: () => onSelect(pharmacy.id) }}
           >
@@ -72,8 +76,8 @@ export default function PharmacyMap({ pharmacies, selectedId, onSelect, openLabe
               <div className="pharmacy-popup">
                 <strong>{pharmacy.name}</strong>
                 <span>{pharmacy.area}, {pharmacy.city}</span>
-                <small className={pharmacy.open ? "popup-open" : "popup-closed"}>
-                  {pharmacy.open ? openLabel : closedLabel}
+                <small className={pharmacy.open === true ? "popup-open" : pharmacy.open === false ? "popup-closed" : "popup-unknown"}>
+                  {pharmacy.open === true ? openLabel : pharmacy.open === false ? closedLabel : unknownLabel}
                 </small>
                 <em>{pharmacy.medicines.join(" · ")}</em>
               </div>

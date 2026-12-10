@@ -39,7 +39,10 @@ class Container:
 
 def _build_sentinel(settings: Settings) -> SentinelAdapter:
     if settings.pharmacy_sentinel_base_url:
-        logger.info("Sentinel integration enabled at %s", settings.pharmacy_sentinel_base_url)
+        logger.info(
+            "Pharmacy Sentinel configured at %s (public reads and integration relay)",
+            settings.pharmacy_sentinel_base_url.rstrip("/"),
+        )
         return HttpSentinelAdapter(settings)
     return NullSentinelAdapter()
 

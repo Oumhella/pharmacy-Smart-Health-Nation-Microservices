@@ -22,7 +22,9 @@ class PharmacySummary(BaseModel):
     province_code: str
     latitude: float | None = None
     longitude: float | None = None
-    is_on_duty: bool = False
+    is_on_duty: bool | None = None
+    opening_hours: str | None = None
+    is_available: bool | None = None
     availability_last_updated_at: datetime | None = None
 
 

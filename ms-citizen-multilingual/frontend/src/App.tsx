@@ -9,6 +9,8 @@ type AssistantSource = { document_id: string; title: string; chunk_index: number
 type ChatMessage = { id: number; role: "user" | "assistant"; text: string; sources: AssistantSource[]; pending?: string | null; action?: string | null; suggestions?: string[]; question?: string; language?: string | null };
 type TranslateTarget = "fr" | "ar" | "darija" | "zgh";
 type AlertItem = { alert_id: string; title: string; message: string; language: string; province_code: string; severity: string; published_at: string };
+type SentinelPharmacy = { pharmacy_id: string; name: string; address: string; province_code: string; latitude: number | null; longitude: number | null; is_on_duty: boolean | null; opening_hours: string | null; is_available: boolean | null; availability_last_updated_at: string | null };
+type SentinelMedication = { medication_id: string; display_name: string; active_ingredient: string | null; form: string | null; prescription_required: boolean | null };
 type Zone = { code: string; names: Record<string, string> };
 type NewsletterChannel = "sms" | "email";
 
@@ -270,6 +272,10 @@ type Copy = {
   featureAssistantTitle: string; featureAssistantText: string; publicInfo: string; alertsTitle: string; alertsLead: string;
   orientation: string; pharmaciesTitle: string;
   pharmaciesLead: string; demoData: string; searchPlaceholder: string; allCities: string; allMedicines: string;
+  cityFilter: string; medicineSearch: string; pharmacyStatusUnknown: string; hoursUnknown: string;
+  availabilityCaveat: string; sentinelUnavailable: string; loadingPharmacies: string;
+  stockAvailable: string; stockUnknown: string; stockUpdated: string;
+  useMyLocation: string; locationUnavailable: string;
   openNow: string; results: string; sortDistance: string; open: string; closed: string; noResultsTitle: string;
   noResultsText: string; assistantOnline: string; assistantTitle: string; assistantGreeting: string;
   assistantHelp: string; assistantPlaceholder: string; assistantDisclaimer: string; send: string; help: string;
@@ -296,10 +302,15 @@ const translations: Record<Language, Copy> = {
     alertsLead: "Les alertes publiées et validées par les autorités compétentes.",
     orientation: "ORIENTATION SANTÉ",
     pharmaciesTitle: "Trouver une pharmacie", pharmaciesLead: "Recherchez une pharmacie, un médicament ou une ville près de vous.",
-    demoData: "Données de démonstration", searchPlaceholder: "Ville, quartier ou pharmacie", allCities: "Toutes les villes",
+    demoData: "Données Pharmacy Sentinel", searchPlaceholder: "Quartier ou nom de pharmacie", allCities: "Toutes les villes",
+    cityFilter: "Filtrer par ville", medicineSearch: "Rechercher un médicament", pharmacyStatusUnknown: "Horaires non fournis",
+    hoursUnknown: "Horaires non disponibles auprès de Sentinel", availabilityCaveat: "La disponibilité est indicative et peut changer. Si la date affichée est ancienne, appelez la pharmacie pour confirmer.",
+    sentinelUnavailable: "Pharmacy Sentinel est momentanément indisponible. Réessayez dans un instant.", loadingPharmacies: "Chargement des pharmacies…",
+    stockAvailable: "Disponibilité signalée", stockUnknown: "Disponibilité non renseignée", stockUpdated: "Mise à jour du stock",
+    useMyLocation: "Trier par distance", locationUnavailable: "La localisation n'est pas disponible sur cet appareil.",
     allMedicines: "Tous les médicaments", openNow: "Ouvert maintenant", results: "pharmacies", sortDistance: "Tri : distance",
     open: "Ouvert maintenant", closed: "Fermé", noResultsTitle: "Aucun résultat à afficher",
-    noResultsText: "Cette page est une démonstration : elle ne contient aucune pharmacie réelle. Une liste vide ne prouve pas qu'aucune pharmacie n'est ouverte, et le portail ne peut pas vérifier la disponibilité d'un médicament.",
+    noResultsText: "Aucune pharmacie ne correspond aux filtres. Le statut d'ouverture n'est pas fourni par Pharmacy Sentinel.",
     assistantOnline: "En ligne", assistantTitle: "Assistant citoyen", assistantGreeting: "Bonjour 👋",
     assistantHelp: "Je peux vous aider avec les alertes, les pharmacies et l'orientation générale.",
     assistantPlaceholder: "Posez votre question", assistantDisclaimer: "L'assistant informe, il ne diagnostique pas et ne prescrit pas. Pour un problème de santé, consultez un professionnel.",
@@ -328,10 +339,15 @@ const translations: Record<Language, Copy> = {
     alertsLead: "تنبيهات منشورة ومصادق عليها من طرف الجهات المختصة.",
     orientation: "التوجيه الصحي",
     pharmaciesTitle: "البحث عن صيدلية", pharmaciesLead: "ابحث عن صيدلية أو دواء أو مدينة بالقرب منك.",
-    demoData: "بيانات تجريبية", searchPlaceholder: "مدينة أو حي أو اسم الصيدلية", allCities: "جميع المدن",
+    demoData: "بيانات Pharmacy Sentinel", searchPlaceholder: "الحي أو اسم الصيدلية", allCities: "جميع المدن",
+    cityFilter: "تصفية حسب المدينة", medicineSearch: "ابحث عن دواء", pharmacyStatusUnknown: "ساعات العمل غير متوفرة",
+    hoursUnknown: "ساعات العمل غير متاحة من Sentinel", availabilityCaveat: "التوفر إرشادي وقد يتغير. إذا كان التاريخ المعروض قديماً، اتصل بالصيدلية للتأكد.",
+    sentinelUnavailable: "Pharmacy Sentinel غير متاح مؤقتا. حاول مرة أخرى بعد قليل.", loadingPharmacies: "جارٍ تحميل الصيدليات…",
+    stockAvailable: "التوفر مُعلن", stockUnknown: "التوفر غير محدد", stockUpdated: "آخر تحديث للمخزون",
+    useMyLocation: "الترتيب حسب المسافة", locationUnavailable: "الموقع غير متاح على هذا الجهاز.",
     allMedicines: "جميع الأدوية", openNow: "مفتوح الآن", results: "صيدليات", sortDistance: "الترتيب: المسافة",
     open: "مفتوح الآن", closed: "مغلق", noResultsTitle: "لا نتائج للعرض",
-    noResultsText: "هذه الصفحة عرض توضيحي ولا تحتوي على أي صيدلية حقيقية. القائمة الفارغة لا تثبت عدم وجود صيدلية مفتوحة، ولا يمكن للبوابة التحقق من توفر دواء.",
+    noResultsText: "لا توجد صيدلية تطابق عوامل التصفية. Pharmacy Sentinel لا يوفر حالة الفتح حاليا.",
     assistantOnline: "متصل", assistantTitle: "المساعد المواطن", assistantGreeting: "مرحباً 👋",
     assistantHelp: "يمكنني مساعدتك في التنبيهات والصيدليات والتوجيه العام.",
     assistantPlaceholder: "اكتب سؤالك", assistantDisclaimer: "المساعد يقدّم معلومات فقط، ولا يشخّص ولا يصف علاجًا. لأي مشكلة صحية، استشر مختصًا.",
@@ -360,10 +376,15 @@ const translations: Record<Language, Copy> = {
     alertsLead: "تنبيهات منشورة ومصادق عليها من الجهات المختصة.",
     orientation: "التوجيه الصحي",
     pharmaciesTitle: "قلب على صيدلية", pharmaciesLead: "قلب على صيدلية ولا دوا ولا مدينة قريبة ليك.",
-    demoData: "بيانات تجريبية", searchPlaceholder: "المدينة ولا الحومة ولا اسم الصيدلية", allCities: "المدن كاملين",
+    demoData: "بيانات Pharmacy Sentinel", searchPlaceholder: "الحومة ولا اسم الصيدلية", allCities: "المدن كاملين",
+    cityFilter: "قلب حسب المدينة", medicineSearch: "قلب على دوا", pharmacyStatusUnknown: "ساعات الخدمة ما متوفراش",
+    hoursUnknown: "Sentinel ما كيعطيش ساعات الخدمة", availabilityCaveat: "التوفر غير مؤكد وقد يتبدل. إلا كان التاريخ قديم، عيط للصيدلية باش تأكد.",
+    sentinelUnavailable: "Pharmacy Sentinel ما خدامش دابا. عاود جرّب من بعد.", loadingPharmacies: "كنحمّلو الصيدليات…",
+    stockAvailable: "التوفر مُعلن", stockUnknown: "التوفر ما معروفش", stockUpdated: "آخر تحديث للمخزون",
+    useMyLocation: "رتب حسب القرب", locationUnavailable: "الموقع ما متوفرش فهاد الجهاز.",
     allMedicines: "الأدوية كاملين", openNow: "محلولة دابا", results: "صيدليات", sortDistance: "الترتيب: القرب",
     open: "محلولة دابا", closed: "مسدودة", noResultsTitle: "ما كاين حتى نتيجة",
-    noResultsText: "هاد الصفحة عرض توضيحي وما فيهاش حتى صيدلية حقيقية. اللائحة الخاوية ما كتثبتش بلي ما كايناش صيدلية محلولة، والبوابة ما كتقدرش تتحقق من توفر الدواء.",
+    noResultsText: "ما كايناش صيدلية كتوافق الفلاتر. Pharmacy Sentinel ما كيعطيش حالة الفتح دابا.",
     assistantOnline: "خدام", assistantTitle: "المساعد المواطن", assistantGreeting: "سلام 👋",
     assistantHelp: "نقدر نعاونك فالتنبيهات والصيدليات والتوجيه العام.",
     assistantPlaceholder: "كتب سؤالك", assistantDisclaimer: "المساعد كيعطي غير معلومات، ما كيشخّصش وما كيكتبش الدوا. إلا عندك مشكل صحي، سير عند الطبيب.",
@@ -392,10 +413,15 @@ const translations: Record<Language, Copy> = {
     alertsLead: "ⵉⵙⵍⴰⵏ ⵉⵜⵜⵡⴰⵙⵏⴼⵍⵏ ⴷ ⵉⵜⵜⵡⴰⵙⵏⵔⴰⵏ ⵙⵙⵏⴰⵜ.",
     orientation: "ⴰⵙⵏⴰⵡ ⵏ ⵜⵏⵎⵎⵉⵔⵜ",
     pharmaciesTitle: "ⴰⵔ ⵜⴰⴼⴷ ⵜⵉⵎⵙⵙⵉⵔⵜ", pharmaciesLead: "ⵔⵣⵓ ⵅⴼ ⵜⵎⵙⵙⵉⵔⵜ، ⴰⵙⵙⵏⴼ ⵏⵉⵖ ⵜⵎⴷⵉⵏⵜ ⵉⵇⵔⵉⴱⵏ ⵏⵏⴽ.",
-    demoData: "ⵉⵙⴼⴽⴰ ⵏ ⵓⵙⵙⵏ", searchPlaceholder: "ⵜⵎⴷⵉⵏⵜ، ⵜⴰⵎⵔⵜ ⵏⵉⵖ ⵉⵙⵎ ⵏ ⵜⵎⵙⵙⵉⵔⵜ", allCities: "ⵜⵉⵎⴷⵉⵏ ⴽⵓⵍⵍⵓ",
+    demoData: "ⵉⵙⴼⴽⴰ Pharmacy Sentinel", searchPlaceholder: "ⵜⴰⵎⵔⵜ ⵏⵉⵖ ⵉⵙⵎ ⵏ ⵜⵎⵙⵙⵉⵔⵜ", allCities: "ⵜⵉⵎⴷⵉⵏ ⴽⵓⵍⵍⵓ",
+    cityFilter: "ⵔⵣⵓ ⵙ ⵜⵎⴷⵉⵏⵜ", medicineSearch: "ⵔⵣⵓ ⵅⴼ ⵓⵙⵙⵏⴼ", pharmacyStatusUnknown: "ⵉⵙⵎⵉⵔⵏ ⵓⵔ ⵙⴰⵡⵍⵏ ⵅⴼ ⵜⵉⵙⵔⵜ",
+    hoursUnknown: "ⵉⵙⵎⵉⵔⵏ ⵓⵔ ⵙⴰⵡⵍⵏ ⵅⴼ ⵉⵙⵔⵉⵙⵏ", availabilityCaveat: "ⴰⵙⴼⴽ ⵏ ⵜⵉⵍⵉⵏⵜ ⵉⵣⵎⵔ ⴰⴷ ⵉⴱⴷⴷⵍ. ⵙⵙⵉⵡⵍ ⵉ ⵜⵎⵙⵙⵉⵔⵜ ⵉⵎⵉⴽ ⴰⴷ ⵜⵙⵙⵏⴷ.",
+    sentinelUnavailable: "Pharmacy Sentinel ⵓⵔ ⵉⵍⵍⵉ ⴷⴰⵖ. ⵙⵙⵎⵔⴷ ⴰⵣⵔⵓ.", loadingPharmacies: "ⴰⵙⵙⴰⵍⵉ ⵏ ⵜⵎⵙⵙⵉⵔⵉⵏ…",
+    stockAvailable: "ⵜⵉⵍⵉⵏⵜ ⵜⵜⵓⵙⵏⴰ", stockUnknown: "ⵓⵔ ⵉⵜⵜⵓⵙⵏ ⵓⵙⴼⴽ ⵏ ⵜⵉⵍⵉⵏⵜ", stockUpdated: "ⴰⵙⵙⵏⴼⵍ ⵏ ⵓⵙⴰⵢⵢⴰⴷ",
+    useMyLocation: "ⴰⵎⵙⵙⵏ ⵙ ⵜⴰⵎⵙⵙⵉⵔⵜ", locationUnavailable: "ⵓⵔ ⵉⵍⵍⵉ ⵓⵙⵙⵏⴰⵡ ⵏ ⵓⴷⵖⴰⵔ ⴷⴰⵖ.",
     allMedicines: "ⵉⵙⵙⵏⴼⵏ ⴽⵓⵍⵍⵓ", openNow: "ⵜⵍⵍⴰ ⵜⵓⵔⴰ", results: "ⵜⵉⵎⵙⵙⵉⵔⵉⵏ", sortDistance: "ⴰⵎⵙⵙⵏ: ⵜⴰⵎⵙⵙⵉⵔⵜ",
     open: "ⵜⵍⵍⴰ ⵜⵓⵔⴰ", closed: "ⵜⴰⵔⴰ", noResultsTitle: "ⵓⵔ ⵉⵍⵍⴰ ⵓⵎⵢⴰⴳ",
-    noResultsText: "ⵜⴰⵙⵏⴰ ⴰⴷ ⵜⴳⴰ ⴰⵙⵏⵉⵎⵍ: ⵓⵔ ⵜⵍⵍⴰ ⵜⴰⵎⵙⵙⵉⵔⵜ ⵜⴰⵙⴰⵢⵢⴰⴷ. ⵜⴰⵍⴳⴰⵎⵜ ⵜⴰⵎⵙⵡⴰⵜⵜ ⵓⵔ ⵜⵙⵙⵏⴼⴰⵙ ⴽⵔⴰ ⵜⴰⵎⵙⵙⵉⵔⵜ ⵜⵓⵔⴰ.",
+    noResultsText: "ⵓⵔ ⵍⵍⵉⵏ ⵜⵉⵎⵙⵙⵉⵔⵉⵏ ⵉⵎⵙⵙⴰⵡⴰⵏ ⵉ ⵜⵎⵙⵎⵓⵔⵉⵏ. Pharmacy Sentinel ⵓⵔ ⵉⵙⵙⵏ ⵎⴰⵏⵉ ⴰⴷ ⵜⵍⵍⴰ ⵜⵎⵙⵙⵉⵔⵜ.",
     assistantOnline: "ⵉⵏⵏⴰ", assistantTitle: "ⴰⵎⵙⵙⵏ ⵏ ⵓⵎⴰⵔⴰ", assistantGreeting: "ⴰⵣⵓⵍ 👋",
     assistantHelp: "ⵣⵎⵔⵖ ⴰⴷ ⴽ ⵙⵙⵏⵖ ⵉⵙⵍⴰⵏ، ⵜⵉⵎⵙⵙⵉⵔⵉⵏ ⴷ ⵓⵙⵏⴰⵡ ⴰⵎⴰⵜⴰ.",
     assistantPlaceholder: "ⴰⵔ ⵙⵙⵏⵇ ⵙⵇⵙⴰ", assistantDisclaimer: "ⴰⵎⵙⵙⵏ ⴰⴷ ⵉⵙⵙⵏ ⵖⴰⵙ ⵉⵙⵍⴰⵏ، ⵓⵔ ⵉⵙⵙⵏⴼ ⵓⵔ ⵉⵙⵙⵔⵙ. ⵎⴽ ⵜⵍⵍⴰ ⵜⵎⴽⴽⵉⵜ ⵏ ⵜⵏⵎⵎⵉⵔⵜ، ⵎⵙⴰⵡⴰⵍ ⴷ ⵓⵎⵙⵙⵏⴰⵏ.",
@@ -412,13 +438,6 @@ const translations: Record<Language, Copy> = {
     login: "ⴽⵛⵎ", footerSources: "ⵉⵙⵍⴰⵏ ⵉⵎⴰⵣⵉⵖⵏ · ⵉⵙⵏⴰⵙⵏ ⵉⵙⵙⵏⵔⴰⵏ"
   }
 };
-
-const pharmacyData: PharmacyMapItem[] = [
-  { id: "PH-DEMO-01", name: "Pharmacie Al Amal", city: "Tétouan", area: "Centre-ville", distance: "0,8 km", open: true, medicines: ["Paracétamol", "Amoxicilline"], latitude: 35.5713, longitude: -5.3724 },
-  { id: "PH-DEMO-02", name: "Pharmacie La Colombe", city: "Tétouan", area: "Mhannech", distance: "2,1 km", open: true, medicines: ["Paracétamol", "Insuline"], latitude: 35.5942, longitude: -5.3542 },
-  { id: "PH-DEMO-03", name: "Pharmacie Rif Santé", city: "Martil", area: "Corniche", distance: "7,4 km", open: false, medicines: ["Amoxicilline", "Vitamine D"], latitude: 35.6169, longitude: -5.2752 },
-  { id: "PH-DEMO-04", name: "Pharmacie Ibn Sina", city: "M'diq", area: "Centre", distance: "13,2 km", open: true, medicines: ["Vitamine D", "Paracétamol"], latitude: 35.6852, longitude: -5.3236 }
-];
 
 export default function App() {
   const [language, setLanguage] = useState<Language>("fr");
@@ -1199,12 +1218,139 @@ function PharmacyIntegrationForm({ language, t, onClose }: { language: Language;
   </form></section>;
 }
 
+function distanceKm(fromLat: number, fromLon: number, toLat: number, toLon: number): number {
+  const radians = (degrees: number) => degrees * Math.PI / 180;
+  const latitudeDelta = radians(toLat - fromLat);
+  const longitudeDelta = radians(toLon - fromLon);
+  const a = Math.sin(latitudeDelta / 2) ** 2 + Math.cos(radians(fromLat)) * Math.cos(radians(toLat)) * Math.sin(longitudeDelta / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 function Pharmacies({ t, language }: { t: Copy; language: Language }) {
-  const [query, setQuery] = useState(""); const [city, setCity] = useState(t.allCities); const [medicine, setMedicine] = useState(t.allMedicines); const [openOnly, setOpenOnly] = useState(false); const [selectedId, setSelectedId] = useState(pharmacyData[0].id); const [showIntegrationForm, setShowIntegrationForm] = useState(false);
-  useEffect(() => { setCity(t.allCities); setMedicine(t.allMedicines); }, [t]);
-  const pharmacies = pharmacyData.filter((pharmacy) => { const search = query.toLowerCase(); return (!search || `${pharmacy.name} ${pharmacy.city} ${pharmacy.area}`.toLowerCase().includes(search)) && (city === t.allCities || pharmacy.city === city) && (medicine === t.allMedicines || pharmacy.medicines.includes(medicine)) && (!openOnly || pharmacy.open); });
-  const selected = pharmacyData.find((pharmacy) => pharmacy.id === selectedId) ?? pharmacies[0];
-  return <section className="map-page"><div className="map-heading"><div><p className="eyebrow">{t.orientation}</p><h1>{t.pharmaciesTitle}</h1><p>{t.pharmaciesLead}</p></div><span className="demo-badge">{t.demoData}</span></div><div className="map-search"><span className="search-icon"><UiIcon name="search" size={19} /></span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.searchPlaceholder} /><span className="search-divider" /><select value={city} onChange={(event) => setCity(event.target.value)}><option>{t.allCities}</option><option>Tétouan</option><option>Martil</option><option>M'diq</option></select><select value={medicine} onChange={(event) => setMedicine(event.target.value)}><option>{t.allMedicines}</option><option>Paracétamol</option><option>Amoxicilline</option><option>Insuline</option><option>Vitamine D</option></select><button className={openOnly ? "filter-toggle selected" : "filter-toggle"} onClick={() => setOpenOnly(!openOnly)}>{t.openNow}</button></div><div className="map-layout"><aside className="pharmacy-results"><div className="results-header"><b>{pharmacies.length} {t.results}</b><span>{t.sortDistance}</span></div>{pharmacies.map((pharmacy) => <button className={selected?.id === pharmacy.id ? "pharmacy-result selected" : "pharmacy-result"} key={pharmacy.id} onClick={() => setSelectedId(pharmacy.id)}><div className="pharmacy-photo"><UiIcon name="pharmacy" size={20} /></div><div className="pharmacy-content"><div className="result-top"><b>{pharmacy.name}</b><span>{pharmacy.distance}</span></div><p>{pharmacy.area}, {pharmacy.city}</p><span className={pharmacy.open ? "open-status" : "closed-status"}>{pharmacy.open ? t.open : t.closed}</span><small>{pharmacy.medicines.slice(0, 2).join(" · ")}</small></div></button>)}{pharmacies.length === 0 && <div className="no-results"><span><UiIcon name="location" size={22} /></span><b>{t.noResultsTitle}</b><p>{t.noResultsText}</p></div>}</aside><PharmacyMap pharmacies={pharmacies} selectedId={selected?.id} onSelect={setSelectedId} openLabel={t.open} closedLabel={t.closed} /><div className="map-visual" aria-hidden="true"><div className="map-grid-lines" /></div></div><div className="pharmacy-join-trigger"><div><strong>{pharmacyApplicationCopy[language].title}</strong><span>{pharmacyApplicationCopy[language].lead}</span></div><button type="button" className="pharmacy-join-button" onClick={() => setShowIntegrationForm(true)}>{pharmacyApplicationCopy[language].cta}<span aria-hidden="true">→</span></button></div>{showIntegrationForm && <PharmacyIntegrationForm language={language} t={t} onClose={() => setShowIntegrationForm(false)} />}</section>;
+  const [query, setQuery] = useState("");
+  const [city, setCity] = useState("");
+  const [medicineQuery, setMedicineQuery] = useState("");
+  const [medications, setMedications] = useState<SentinelMedication[]>([]);
+  const [selectedMedication, setSelectedMedication] = useState<SentinelMedication | null>(null);
+  const [pharmacies, setPharmacies] = useState<PharmacyMapItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [sentinelError, setSentinelError] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | undefined>();
+  const [userPosition, setUserPosition] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [locationError, setLocationError] = useState(false);
+  const [showIntegrationForm, setShowIntegrationForm] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams();
+    if (selectedMedication) params.set("medication_id", selectedMedication.medication_id);
+    setLoading(true);
+    setSentinelError(false);
+    fetch(`/api/v1/citizen/pharmacies?${params.toString()}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Pharmacy Sentinel request failed");
+        return response.json() as Promise<SentinelPharmacy[]>;
+      })
+      .then((rows) => {
+        const mapped = rows.map((row) => ({
+          id: row.pharmacy_id,
+          name: row.name,
+          city: row.province_code,
+          area: row.address,
+          open: row.is_on_duty,
+          isAvailable: row.is_available,
+          medicines: row.is_available ? [selectedMedication?.display_name ?? ""] : [],
+          latitude: row.latitude,
+          longitude: row.longitude,
+          availabilityLastUpdatedAt: row.availability_last_updated_at,
+        }));
+        setPharmacies(mapped);
+        setSelectedId((current) => mapped.some((item) => item.id === current) ? current : mapped[0]?.id);
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setPharmacies([]);
+        setSentinelError(true);
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [selectedMedication]);
+
+  useEffect(() => {
+    const term = medicineQuery.trim();
+    if (selectedMedication?.display_name === term || term.length < 2) {
+      setMedications([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      fetch(`/api/v1/citizen/medications?query=${encodeURIComponent(term)}`, { signal: controller.signal })
+        .then(async (response) => {
+          if (!response.ok) throw new Error("Medication search failed");
+          return response.json() as Promise<SentinelMedication[]>;
+        })
+        .then(setMedications)
+        .catch(() => { if (!controller.signal.aborted) setMedications([]); });
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [medicineQuery, selectedMedication]);
+
+  const search = query.trim().toLocaleLowerCase();
+  const citySearch = city.trim().toLocaleLowerCase();
+  const filtered = pharmacies.map((pharmacy) => {
+    if (!userPosition || pharmacy.latitude == null || pharmacy.longitude == null) return pharmacy;
+    return { ...pharmacy, distance: `${distanceKm(userPosition.latitude, userPosition.longitude, pharmacy.latitude, pharmacy.longitude).toFixed(1)} km` };
+  }).filter((pharmacy) =>
+    (!search || `${pharmacy.name} ${pharmacy.area}`.toLocaleLowerCase().includes(search)) &&
+    (!citySearch || `${pharmacy.city} ${pharmacy.area}`.toLocaleLowerCase().includes(citySearch))
+  ).sort((a, b) => userPosition ? Number.parseFloat(a.distance ?? "Infinity") - Number.parseFloat(b.distance ?? "Infinity") : 0);
+  const selected = filtered.find((pharmacy) => pharmacy.id === selectedId) ?? filtered[0];
+  const staleAvailability = selectedMedication && filtered.some((pharmacy) => {
+    if (!pharmacy.availabilityLastUpdatedAt) return false;
+    const updatedAt = Date.parse(pharmacy.availabilityLastUpdatedAt);
+    return Number.isFinite(updatedAt) && Date.now() - updatedAt > 24 * 60 * 60 * 1000;
+  });
+
+  return <section className="map-page">
+    <div className="map-heading"><div><p className="eyebrow">{t.orientation}</p><h1>{t.pharmaciesTitle}</h1><p>{t.pharmaciesLead}</p></div><span className="demo-badge">{t.demoData}</span></div>
+    <div className="map-search">
+      <span className="search-icon">⌕</span>
+      <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.searchPlaceholder} aria-label={t.searchPlaceholder} />
+      <input value={city} onChange={(event) => setCity(event.target.value)} placeholder={t.cityFilter} aria-label={t.cityFilter} />
+      <div className="medication-search">
+        <input value={medicineQuery} onChange={(event) => { setMedicineQuery(event.target.value); if (selectedMedication && event.target.value !== selectedMedication.display_name) setSelectedMedication(null); }} placeholder={t.medicineSearch} aria-label={t.medicineSearch} />
+        {medications.length > 0 && <div className="medication-options" role="listbox">{medications.map((item) => <button type="button" key={item.medication_id} onClick={() => { setSelectedMedication(item); setMedicineQuery(item.display_name); setMedications([]); }}>{item.display_name}{item.form ? ` · ${item.form}` : ""}</button>)}</div>}
+      </div>
+      <button className="filter-toggle" type="button" onClick={() => {
+        if (!navigator.geolocation) { setLocationError(true); return; }
+        navigator.geolocation.getCurrentPosition(
+          ({ coords }) => { setUserPosition({ latitude: coords.latitude, longitude: coords.longitude }); setLocationError(false); },
+          () => setLocationError(true),
+          { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
+        );
+      }}>{t.useMyLocation}</button>
+      <button className="filter-toggle" type="button" disabled title={t.hoursUnknown}>{t.openNow}</button>
+    </div>
+    {locationError && <p className="sentinel-error" role="alert">{t.locationUnavailable}</p>}
+    <p className="availability-notice" role="note">{t.hoursUnknown}{selectedMedication ? ` ${t.availabilityCaveat}` : ""}</p>
+    {staleAvailability && <p className="availability-notice stale" role="alert">{t.availabilityCaveat}</p>}
+    {sentinelError && <p className="sentinel-error" role="alert">{t.sentinelUnavailable}</p>}
+    <div className="map-layout"><aside className="pharmacy-results">
+      <div className="results-header"><b>{loading ? t.loadingPharmacies : `${filtered.length} ${t.results}`}</b><span>{selectedMedication?.display_name ?? ""}</span></div>
+      {filtered.map((pharmacy) => <button className={selected?.id === pharmacy.id ? "pharmacy-result selected" : "pharmacy-result"} key={pharmacy.id} onClick={() => setSelectedId(pharmacy.id)}>
+        <div className="pharmacy-photo">✚</div><div className="pharmacy-content">
+          <div className="result-top"><b>{pharmacy.name}</b>{pharmacy.distance && <span>{pharmacy.distance}</span>}</div>
+          <p>{pharmacy.area} · {pharmacy.city}</p>
+          <span className={pharmacy.isAvailable ? "open-status" : "status-unknown"}>{pharmacy.isAvailable ? t.stockAvailable : t.stockUnknown}</span>
+          <small>{pharmacy.open === null ? t.pharmacyStatusUnknown : pharmacy.open ? t.open : t.closed}</small>
+          {pharmacy.availabilityLastUpdatedAt && <small>{t.stockUpdated}: {new Date(pharmacy.availabilityLastUpdatedAt).toLocaleString()}</small>}
+        </div>
+      </button>)}
+      {!loading && filtered.length === 0 && <div className="no-results"><span>⌖</span><b>{t.noResultsTitle}</b><p>{sentinelError ? t.sentinelUnavailable : t.noResultsText}</p></div>}
+    </aside><PharmacyMap pharmacies={filtered} selectedId={selected?.id} onSelect={setSelectedId} openLabel={t.open} closedLabel={t.closed} unknownLabel={t.pharmacyStatusUnknown} /><div className="map-visual" aria-hidden="true"><div className="map-grid-lines" /></div></div>
+    <div className="pharmacy-join-trigger"><div><strong>{pharmacyApplicationCopy[language].title}</strong><span>{pharmacyApplicationCopy[language].lead}</span></div><button type="button" className="pharmacy-join-button" onClick={() => setShowIntegrationForm(true)}>{pharmacyApplicationCopy[language].cta}<span aria-hidden="true">→</span></button></div>
+    {showIntegrationForm && <PharmacyIntegrationForm language={language} t={t} onClose={() => setShowIntegrationForm(false)} />}
+  </section>;
 }
 
 function renderInline(text: string): ReactNode[] {
