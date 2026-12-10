@@ -168,6 +168,11 @@ public class FhirG4DpiClient implements G4DpiFhirClient {
                         encounterReference, this::documentReference)));
     }
 
+    @Override
+    public JsonNode getEverythingBundle(String patientReference, UserContext user) {
+        return get("/Patient/{patientId}/$everything", user, patientReference);
+    }
+
     private JsonNode get(String path, UserContext user, Object... uriVariables) {
         if (user.accessToken() == null || user.accessToken().isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,

@@ -50,6 +50,25 @@ class FhirG4DpiClientTests {
     }
 
     @Test
+    void returnsTheUnprojectedEverythingBundleAndForwardsTheG1Token() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://g4.test/fhir/v1/mdp");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        FhirG4DpiClient client = new FhirG4DpiClient(builder.build(), "oidc");
+        server.expect(requestTo("http://g4.test/fhir/v1/mdp/Patient/pat-001/$everything"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("Authorization", "Bearer g1-user-token"))
+                .andRespond(withSuccess(everythingBundle(), MediaType.parseMediaType("application/fhir+json")));
+
+        var bundle = client.getEverythingBundle("pat-001", user());
+
+        assertEquals("Bundle", bundle.path("resourceType").asString());
+        assertEquals("collection", bundle.path("type").asString());
+        assertTrue(bundle.path("entry").size() >= 6);
+        assertTrue(bundle.toString().contains("med-1"));
+        server.verify();
+    }
+
+    @Test
     void mapsTheDocumentedEverythingBundleResources() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();

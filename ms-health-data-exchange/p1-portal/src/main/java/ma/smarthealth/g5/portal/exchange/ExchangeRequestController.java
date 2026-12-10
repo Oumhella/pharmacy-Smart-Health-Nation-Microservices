@@ -27,7 +27,6 @@ public class ExchangeRequestController {
             Set.of("application/pdf", "image/jpeg", "image/png", "text/plain");
     private final ExchangeRequestService service;
     private final UserContextResolver contextResolver;
-
     public ExchangeRequestController(ExchangeRequestService service, UserContextResolver contextResolver) {
         this.service = service;
         this.contextResolver = contextResolver;

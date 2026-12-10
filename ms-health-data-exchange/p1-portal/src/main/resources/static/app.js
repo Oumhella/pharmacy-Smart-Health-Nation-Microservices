@@ -769,6 +769,15 @@ async function openEncounter(encounterId) {
           <section class="info-card"><h3>Documents et résultats</h3>${renderItems([...detail.diagnosticReports, ...detail.documents], "Aucun document ou résultat retourné.")}</section>
         </div>
       </article>`;
+    if (encounter.status === "in-progress" && encounter.hospitalId === state.activeHospitalId && state.user?.roles?.includes("MEDECIN")) {
+      elements.encounterView.querySelector(".encounter-toolbar").append(
+        window.G5Discharge.createPrepareButton(encounterId, {
+          user: state.user, patientIns: state.patient.patientIns,
+          hospitalId: state.activeHospitalId, hospitalName: hospitalNames[state.activeHospitalId] || state.activeHospitalId,
+          request, logout, openPatients: () => elements.encounterView.classList.remove("hidden"),
+          openExchange: openExchangeList
+        }));
+    }
     document.querySelector("#back-to-record").addEventListener("click", () => {
       elements.encounterView.classList.add("hidden");
       state.selectedEncounterId = state.summary.activeEncounter?.encounterId || null;

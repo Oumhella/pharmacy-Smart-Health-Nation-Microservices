@@ -3,7 +3,8 @@
 -- Schema INITIAL MySQL 8.0+ : 3 bases logiques, 7 tables
 --
 -- G4 reste proprietaire du DPI : pas de table patients / encounters / prescriptions.
--- G1 reste proprietaire de la facturation : pas de table invoices ici.
+-- G1 reste proprietaire de la facturation officielle ; le snapshot de facture G5
+-- est ajoute a discharge_db par la migration versionnee du service.
 -- G5 ne gere pas le registre des consentements de recherche.
 -- Toutes les dates/heure applicatives sont stockees en UTC.
 -- Ne pas utiliser ce script en production sans revue et migrations versionnees.
@@ -197,7 +198,8 @@ CREATE TABLE IF NOT EXISTS scribe_drafts (
 -- Ne pas stocker les fichiers audio ni les comptes rendus officiels dans MySQL.
 
 -- ============================================================================
--- CONTROLE : doit retourner 7 tables (2 + 3 + 2)
+-- CONTROLE DU SCHEMA INITIAL : 7 tables (2 + 3 + 2), avant migrations.
+-- La migration G5 Hospital Discharge ajoute ensuite les deux tables de facture.
 -- ============================================================================
 SELECT table_schema AS base_de_donnees,
        table_name AS table_g5

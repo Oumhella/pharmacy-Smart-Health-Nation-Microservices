@@ -291,7 +291,8 @@ class LoginAndTokenIntegrationTest {
 
     /**
      * G2 ms-pharmacy-sentinel: still identified by its sub for S3's alerts, and now reads accounts
-     * (comptes.lecture) and creates brand-new PHARMACIEN accounts (comptes.pharmaciens.creation), nothing else.
+     * (comptes.lecture), creates brand-new PHARMACIEN accounts (comptes.pharmaciens.creation) and, with
+     * comptes.pharmaciens.association, adds the PHARMACIEN role to an existing account. Nothing else.
      */
     @Test
     void pharmacySentinelServiceClientReadsAccountsAndCreatesOnlyNewPharmacists() throws Exception {
@@ -376,11 +377,48 @@ class LoginAndTokenIntegrationTest {
                 .statusCode()).isEqualTo(403);
         assertThat(apiAs(sentinel, "GET", "/api/v1/ins/comptes/patients", null).statusCode()).isEqualTo(403);
 
-        // an account manager keeps the usual rule: the PHARMACIEN role is added to the doctor's account
-        HttpResponse<String> byManager = api("POST", "/api/v1/ins/comptes/pharmaciens", newPharmacist.formatted(doctorCin, doctorEmail));
+        // with comptes.pharmaciens.association: the role is added to an existing account, under G1's rules
+        HttpResponse<String> associationToken = tokenRequest("ms-pharmacy-sentinel", "pharmacy-sentinel-service-secret",
+                "grant_type=client_credentials&scope=comptes.lecture%20comptes.pharmaciens.creation%20comptes.pharmaciens.association");
+        assertThat(associationToken.statusCode()).as(associationToken.body()).isEqualTo(200);
+        String associating = objectMapper.readTree(associationToken.body()).path("access_token").asText();
+        HttpResponse<String> otherEmail = apiAs(associating, "POST", "/api/v1/ins/comptes/pharmaciens",
+                newPharmacist.formatted(doctorCin, "someone.else." + RUN + "@example.ma"));
+        assertThat(otherEmail.statusCode()).as(otherEmail.body()).isEqualTo(409);
+        assertThat(objectMapper.readTree(otherEmail.body()).path("code").asText()).isEqualTo("EMAIL_DIFFERENT_POUR_CE_CIN");
+        HttpResponse<String> associated = apiAs(associating, "POST", "/api/v1/ins/comptes/pharmaciens",
+                newPharmacist.formatted(doctorCin, doctorEmail));
+        assertThat(associated.statusCode()).as(associated.body()).isEqualTo(201);
+        JsonNode doctorPharmacist = objectMapper.readTree(associated.body());
+        assertThat(doctorPharmacist.path("compte").path("id").asLong()).as("same account").isEqualTo(doctorId);
+        assertThat(doctorPharmacist.path("compte").path("roles").toString()).isEqualTo("[\"MEDECIN\",\"PHARMACIEN\"]");
+        assertThat(doctorPharmacist.path("inpe").asText()).isEqualTo("INPE%09d".formatted(doctorId));
+        assertThat(objectMapper.readTree(apiAs(sentinel, "GET", check + doctorCin, null).body())
+                .path("pharmacien").path("id").asLong()).as("now a pharmacist: described").isEqualTo(doctorId);
+        HttpResponse<String> twice = apiAs(associating, "POST", "/api/v1/ins/comptes/pharmaciens",
+                newPharmacist.formatted(doctorCin, doctorEmail));
+        assertThat(twice.statusCode()).isEqualTo(409);
+        assertThat(objectMapper.readTree(twice.body()).path("code").asText()).isEqualTo("ROLE_DEJA_ATTRIBUE");
+        String inactiveCin = cin(19);
+        String inactiveEmail = "sentinel.inactive." + RUN + "@example.ma";
+        long inactiveId = createDoctor(inactiveCin, inactiveEmail, "CHU-RAB-01");
+        assertThat(api("DELETE", "/api/v1/ins/comptes/medecins/" + inactiveId, null).statusCode()).isEqualTo(204);
+        HttpResponse<String> inactive = apiAs(associating, "POST", "/api/v1/ins/comptes/pharmaciens",
+                newPharmacist.formatted(inactiveCin, inactiveEmail));
+        assertThat(inactive.statusCode()).as(inactive.body()).isEqualTo(422);
+        assertThat(objectMapper.readTree(inactive.body()).path("code").asText()).isEqualTo("COMPTE_INACTIF");
+        // still nothing else with the association scope
+        assertThat(apiAs(associating, "POST", "/api/v1/ins/comptes/chercheurs", newPharmacist.formatted(doctorCin, doctorEmail))
+                .statusCode()).isEqualTo(403);
+        assertThat(apiAs(associating, "PATCH", "/api/v1/ins/comptes/pharmaciens/" + doctorId,
+                "{\"telephone\": \"+212600000002\"}").statusCode()).isEqualTo(403);
+        assertThat(apiAs(associating, "DELETE", "/api/v1/ins/comptes/medecins/" + doctorId, null).statusCode()).isEqualTo(403);
+
+        // an account manager keeps the usual rule: the PHARMACIEN role is added to the patient's account
+        HttpResponse<String> byManager = api("POST", "/api/v1/ins/comptes/pharmaciens",
+                newPharmacist.formatted(patientCin, "sentinel.patient." + RUN + "@example.ma"));
         assertThat(byManager.statusCode()).as(byManager.body()).isEqualTo(201);
-        assertThat(objectMapper.readTree(byManager.body()).path("compte").path("roles").toString())
-                .isEqualTo("[\"MEDECIN\",\"PHARMACIEN\"]");
+        assertThat(objectMapper.readTree(byManager.body()).path("compte").path("roles").toString()).contains("PATIENT", "PHARMACIEN");
     }
 
     /** S3's frontend (G4): public client macert-soc, PKCE login on its own return URL (dev: port 5176). */
