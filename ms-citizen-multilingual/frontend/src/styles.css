@@ -837,6 +837,77 @@ summary:focus-visible {
   transform: translate(-50%, -50%);
 }
 
+/* Private pharmacy onboarding */
+.pharmacy-join-card {
+  max-width: 1450px;
+  margin: 2rem auto 0;
+  padding: clamp(1.2rem, 3vw, 2.1rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, #ffffff 0%, #f4fbfa 100%);
+  box-shadow: var(--shadow-card-hover);
+}
+.pharmacy-join-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 1450px;
+  margin: 1.4rem auto 0;
+  padding: 1rem 1.15rem;
+  border: 1px solid rgb(18 184 166 / 25%);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(100deg, #eaf8f6, #ffffff 58%, #eef6fc);
+  box-shadow: var(--shadow-card);
+}
+.pharmacy-join-trigger strong, .pharmacy-join-trigger span { display: block; }
+.pharmacy-join-trigger strong { color: var(--color-text); font-size: 0.98rem; }
+.pharmacy-join-trigger div > span { margin-top: 0.25rem; color: var(--color-text-secondary); font-size: 0.77rem; }
+.pharmacy-join-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 2.8rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--color-blue-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-blue-strong);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  transition: transform 0.22s ease, background 0.22s ease, box-shadow 0.22s ease;
+}
+.pharmacy-join-button:hover { background: var(--color-turquoise-strong); box-shadow: 0 0.6rem 1.2rem rgb(11 31 58 / 17%); transform: translateY(-2px); }
+.pharmacy-join-button span { color: var(--color-turquoise); font-size: 1.15rem; line-height: 1; }
+.pharmacy-join-intro-actions { display: flex; align-items: flex-start; gap: 0.55rem; }
+.pharmacy-form-close { display: grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--color-border); border-radius: 50%; background: #ffffff; color: var(--color-text-secondary); font-size: 1.35rem; line-height: 1; transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease; }
+.pharmacy-form-close:hover { background: var(--color-danger-soft); color: var(--color-danger); transform: rotate(90deg); }
+.pharmacy-join-intro { display: flex; align-items: flex-start; justify-content: space-between; gap: 1.5rem; margin-bottom: 1.25rem; }
+.pharmacy-join-intro h2 { margin: 0.35rem 0 0.5rem; color: var(--color-text); font-size: clamp(1.55rem, 3vw, 2.3rem); letter-spacing: -0.035em; }
+.pharmacy-join-intro p:not(.eyebrow) { max-width: 58rem; margin: 0; color: var(--color-text-secondary); line-height: 1.65; }
+.pharmacy-join-mark { display: grid; flex: 0 0 3.6rem; place-items: center; width: 3.6rem; height: 3.6rem; border-radius: 1.1rem; background: var(--color-turquoise); color: var(--color-blue-strong); box-shadow: 0 0.8rem 1.5rem rgb(18 184 166 / 20%); }
+.pharmacy-join-form { display: grid; gap: 1rem; }
+.pharmacy-join-form fieldset { min-width: 0; margin: 0; padding: 1rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: rgb(255 255 255 / 82%); }
+.pharmacy-join-form legend { padding: 0 0.45rem; color: var(--color-blue-strong); font-size: 0.93rem; font-weight: 850; }
+.pharmacy-form-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8rem; }
+.pharmacy-form-grid label { display: flex; min-width: 0; flex-direction: column; gap: 0.35rem; color: var(--color-text-secondary); font-size: 0.78rem; font-weight: 700; }
+.pharmacy-form-grid label.wide { grid-column: span 2; }
+.pharmacy-form-grid input, .pharmacy-form-grid select { width: 100%; min-height: 2.55rem; padding: 0.55rem 0.7rem; border: 1px solid var(--color-border); border-radius: 0.7rem; outline-color: var(--color-turquoise); background: #ffffff; color: var(--color-text); font: inherit; font-weight: 500; }
+.pharmacy-form-grid input[type="file"] { padding: 0.35rem; font-size: 0.72rem; }
+.pharmacy-form-grid input:focus, .pharmacy-form-grid select:focus { border-color: var(--color-turquoise-strong); box-shadow: 0 0 0 3px rgb(18 184 166 / 12%); }
+.pharmacy-form-grid input:disabled, .pharmacy-form-grid select:disabled { cursor: not-allowed; opacity: 0.55; }
+.pharmacy-form-grid small { color: var(--color-text-muted); font-size: 0.68rem; font-weight: 500; }
+.pharmacy-required::after { content: " *"; color: #c3544d; }
+.pharmacy-consent { display: flex; align-items: flex-start; gap: 0.65rem; color: var(--color-text-secondary); font-size: 0.78rem; line-height: 1.5; }
+.pharmacy-consent input { flex: 0 0 auto; margin-top: 0.15rem; accent-color: var(--color-turquoise-strong); }
+.pharmacy-join-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.9rem; }
+.pharmacy-join-actions .primary-button { min-height: 2.8rem; padding-inline: 1.15rem; }
+.pharmacy-feedback { margin: 0; font-size: 0.82rem; font-weight: 700; }
+.pharmacy-feedback.success { color: #0f7a5a; }
+.pharmacy-feedback.error { color: #b34245; }
+
+
 /* Assistant */
 .assistant-widget {
   --chat-max-height: calc(100vh - var(--topbar-h, 6rem) - 8rem);
@@ -1353,4 +1424,17 @@ footer {
   }
   .assistant-panel { bottom: 4rem; }
   footer { flex-direction: column; align-items: flex-start; }
+}
+@media (max-width: 720px) {
+  .pharmacy-join-trigger { align-items: flex-start; flex-direction: column; }
+  .pharmacy-join-button { width: 100%; justify-content: center; }
+  .pharmacy-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pharmacy-form-grid label.wide { grid-column: span 2; }
+  .pharmacy-join-intro { align-items: flex-start; }
+}
+
+@media (max-width: 480px) {
+  .pharmacy-form-grid { grid-template-columns: 1fr; }
+  .pharmacy-form-grid label.wide { grid-column: auto; }
+  .pharmacy-join-mark { flex-basis: 3rem; width: 3rem; height: 3rem; }
 }
