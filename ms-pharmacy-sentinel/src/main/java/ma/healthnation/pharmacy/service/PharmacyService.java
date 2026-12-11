@@ -73,6 +73,14 @@ public class PharmacyService {
         return office;
     }
 
+    public PharmacyEntity createPrivate(PharmacyDto request) {
+        PharmacyEntity office = toOffice(request, PharmacySector.PRIVATE);
+        if (!repository.insert(office)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce code officine existe dÃ©jÃ .");
+        }
+        return office;
+    }
+
     public PharmacyEntity requirePublic(String code) {
         PharmacyEntity office = find(code);
         if (office.sector() != PharmacySector.PUBLIC) {

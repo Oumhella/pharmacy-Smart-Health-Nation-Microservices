@@ -1,4 +1,4 @@
-import { directory, privateOfficeImport } from '../officines/paths';
+import { directory, privateOfficeImport, privatePharmacyApplications } from '../officines/paths';
 import { catalog } from '../medications/paths';
 import { adminConsolidation } from '../safety/paths';
 import { adminNetwork, adminSignals, adminStatistics } from '../collecte/paths';
@@ -13,6 +13,7 @@ export const adminNavigation = [
     { href: directory, label: 'Pharmacies publiques', icon: 'shop', scope: 'public' },
   ]],
   ['Secteur privé', [
+    { href: privatePharmacyApplications, label: 'Demandes d’intégration', icon: 'users', scope: 'private' },
     { href: privateOfficeImport, aliases: [directory + '/importer'], label: 'Import des officines', icon: 'upload', scope: 'private' },
   ]],
   ['Référentiel commun', [

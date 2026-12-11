@@ -61,16 +61,21 @@ par le référentiel officiel exposé par Sentinel avant la mise en production.
 
 ## Endpoint attendu côté Sentinel
 
-Le groupe Sentinel doit exposer, derrière la gateway et avec authentification
-technique, un endpoint serveur-à-serveur :
+Sentinel expose un endpoint serveur-à-serveur avec authentification technique :
 
 ```text
 POST /api/v1/sentinel/pharmacy-integration-requests
 ```
 
+Dans le Compose local partagé, le Citizen Layer appelle le conteneur Sentinel
+directement sur le réseau Docker interne (`http://ms-pharmacy-sentinel:8004`).
+Le secret `PHARMACY_INTEGRATION_API_TOKEN` est injecté dans les deux services.
+La gateway existante exige un JWT G1 sur les routes métier et ne doit pas
+recevoir ce bearer opaque.
+
 Le Citizen Layer envoie l'en-tête `Idempotency-Key` égal à
-`externalRequestId`, et éventuellement `Authorization: Bearer ...` si
-`PHARMACY_SENTINEL_API_TOKEN` est configuré. Sentinel doit répondre `202` avec
+`externalRequestId` et `Authorization: Bearer ...`, avec le secret configuré
+côté serveur par `PHARMACY_SENTINEL_API_TOKEN`. Sentinel doit répondre `202` avec
 un identifiant de suivi :
 
 ```json
@@ -80,9 +85,9 @@ un identifiant de suivi :
 }
 ```
 
-Un replay du même `externalRequestId` doit être idempotent et retourner le même
-identifiant. Les réponses `200`, `201`, `202` et `409` sont acceptées côté
-Citizen Layer. Une indisponibilité de Sentinel conserve la demande avec le
+Un replay du même `externalRequestId` et du même payload doit répondre `202`
+avec le même identifiant. Un identifiant réutilisé avec un payload différent
+répond `409`; ce n'est pas un succès. Une indisponibilité de Sentinel conserve la demande avec le
 statut `RETRY_REQUIRED` au lieu de perdre la demande ou d'afficher une erreur
 interne au citoyen.
 

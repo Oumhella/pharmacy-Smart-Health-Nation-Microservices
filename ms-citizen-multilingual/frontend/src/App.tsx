@@ -1163,6 +1163,7 @@ function fileAsBase64(file: File): Promise<string> {
 
 function PharmacyIntegrationForm({ language, t, onClose }: { language: Language; t: Copy; onClose: () => void }) {
   const copy = pharmacyApplicationCopy[language];
+  const attemptedRequest = useRef<{ fingerprint: string; externalRequestId: string } | null>(null);
   const [form, setForm] = useState({ applicantFirst: "", applicantLast: "", applicantEmail: "", applicantPhone: "", quality: "PHARMACIEN_RESPONSABLE", pharmacyName: "", address: "", region: "", province: "", commune: "", pharmacyPhone: "", latitude: "", longitude: "", authorization: "", responsibleFirst: "", responsibleLast: "", cin: "", responsibleEmail: "", responsiblePhone: "" });
   const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
@@ -1182,7 +1183,13 @@ function PharmacyIntegrationForm({ language, t, onClose }: { language: Language;
     try {
       const documents = file ? [{ filename: file.name, contentType: file.type || "application/octet-stream", contentBase64: await fileAsBase64(file) }] : [];
       const latitude = form.latitude ? Number(form.latitude) : null; const longitude = form.longitude ? Number(form.longitude) : null;
-      const response = await fetch("/api/v1/citizen/pharmacy-integration-requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ externalRequestId: crypto.randomUUID(), formLanguage: language, applicant: { nom: form.applicantLast, prenom: form.applicantFirst, email: form.applicantEmail, telephone: form.applicantPhone, qualite: form.quality }, pharmacy: { name: form.pharmacyName, address: form.address, regionCode: form.region, provinceCode: form.province, communeCode: form.commune, phone: form.pharmacyPhone || null, latitude, longitude, authorizationNumber: form.authorization || null }, responsiblePharmacist: { nom: form.responsibleLast, prenom: form.responsibleFirst, cin: form.cin, email: form.responsibleEmail, telephone: form.responsiblePhone }, documents, consent: true }) });
+      const application = { formLanguage: language, applicant: { nom: form.applicantLast, prenom: form.applicantFirst, email: form.applicantEmail, telephone: form.applicantPhone, qualite: form.quality }, pharmacy: { name: form.pharmacyName, address: form.address, regionCode: form.region, provinceCode: form.province, communeCode: form.commune, phone: form.pharmacyPhone || null, latitude, longitude, authorizationNumber: form.authorization || null }, responsiblePharmacist: { nom: form.responsibleLast, prenom: form.responsibleFirst, cin: form.cin, email: form.responsibleEmail, telephone: form.responsiblePhone }, documents, consent: true };
+      const fingerprint = JSON.stringify(application);
+      const externalRequestId = attemptedRequest.current?.fingerprint === fingerprint
+        ? attemptedRequest.current.externalRequestId
+        : crypto.randomUUID();
+      attemptedRequest.current = { fingerprint, externalRequestId };
+      const response = await fetch("/api/v1/citizen/pharmacy-integration-requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ externalRequestId, ...application }) });
       if (!response.ok) throw new Error("request");
       const result = await response.json();
       const message = result.status === "PENDING_SENTINEL_REVIEW" ? copy.pending : result.status === "RETRY_REQUIRED" ? copy.retry : copy.success;

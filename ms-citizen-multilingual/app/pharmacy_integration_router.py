@@ -1,7 +1,7 @@
 import logging
 from uuid import UUID
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, HTTPException, status
 
 from .container import get_container
 from .models import (
@@ -11,7 +11,7 @@ from .models import (
     PharmacyReferentialRegion,
 )
 from .sentinel import SentinelIntegrationError
-from .zones import PHARMACY_REFERENTIALS
+from .pharmacy_referentials import PHARMACY_REFERENTIALS
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/citizen", tags=["pharmacy integration"])
@@ -51,15 +51,26 @@ def submit_pharmacy_integration_request(
     """
     container = get_container()
     external_id = str(payload.external_request_id)
+    submitted_payload = payload.model_dump(mode="json", by_alias=True)
     existing = container.pharmacy_integrations.get_by_external_id(external_id)
     if existing:
-        return _response(existing, "Demande déjà reçue pour cet identifiant externe.")
-
-    record = container.pharmacy_integrations.create(
-        external_request_id=external_id,
-        payload=payload.model_dump(mode="json", by_alias=True),
-        status=PharmacyIntegrationStatus.RECEIVED.value,
-    )
+        if existing.payload != submitted_payload:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="externalRequestId already belongs to a different pharmacy application.",
+            )
+        if existing.status not in (
+            PharmacyIntegrationStatus.RECEIVED.value,
+            PharmacyIntegrationStatus.RETRY_REQUIRED.value,
+        ):
+            return _response(existing, "Demande déjà reçue pour cet identifiant externe.")
+        record = existing
+    else:
+        record = container.pharmacy_integrations.create(
+            external_request_id=external_id,
+            payload=submitted_payload,
+            status=PharmacyIntegrationStatus.RECEIVED.value,
+        )
 
     try:
         sentinel_result = container.sentinel.submit_pharmacy_integration_request(record.payload)
