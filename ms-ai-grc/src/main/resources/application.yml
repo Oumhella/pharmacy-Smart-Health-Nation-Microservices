@@ -1,0 +1,67 @@
+# Every endpoint and credential has an environment override; defaults are local-development values.
+server:
+  port: ${SERVER_PORT:8009}
+
+spring:
+  application:
+    name: ms-ai-grc
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/ai_grc}
+    username: ${DB_USERNAME:ai_grc}
+    password: ${DB_PASSWORD:ai_grc}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jackson:
+    time-zone: UTC
+    serialization:
+      write-dates-as-timestamps: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${IDENTITY_JWK_SET_URI:http://localhost:8001/oauth2/jwks}
+          issuer-uri: ${IDENTITY_ISSUER:http://localhost:8001}
+          audiences: ${JWT_AUDIENCE:platform-api}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+info:
+  app:
+    name: ms-ai-grc
+    description: AI governance and risk classification service
+    version: 0.0.1-SNAPSHOT
+
+app:
+  declaration-deadline-days: ${DECLARATION_DEADLINE_DAYS:15}
+  expiry-job-cron: ${EXPIRY_JOB_CRON:0 0 * * * *}
+  integration:
+    clients: ${AI_GRC_INTEGRATION_CLIENTS:ms-macert-soc}
+docs:
+  public: ${DOCS_PUBLIC:false}
+
+springdoc:
+  swagger-ui:
+    path: /docs
+  api-docs:
+    path: /v3/api-docs

@@ -11,6 +11,7 @@ from .config import get_settings
 from .container import get_container
 from .eureka import register as register_eureka
 from .notifications_router import router as notifications_router
+from .pharmacy_integration_router import router as pharmacy_integration_router
 from .routers import router
 
 logger = logging.getLogger(__name__)
@@ -87,3 +88,5 @@ app.include_router(router)
 app.include_router(assistant_router)
 app.include_router(notifications_router)
 
+
+app.include_router(pharmacy_integration_router)

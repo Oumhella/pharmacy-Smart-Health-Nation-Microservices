@@ -122,6 +122,24 @@ pas de flux public d'alertes validées. Le flux d'inventaire porte un horodatage
 le portail rappelle que les stocks changent et que les données anciennes doivent
 être confirmées auprès de la pharmacie.
 
+### Demande d'intégration d'une pharmacie privée
+
+Le formulaire public transmet uniquement au Citizen Layer. Celui-ci valide et
+conserve la demande, puis appelle Sentinel côté serveur si
+`PHARMACY_SENTINEL_BASE_URL` est configuré. Il ne crée ni officine ni compte
+G1 : l'administration de Sentinel doit d'abord examiner et accepter la demande.
+Le contrat complet (payload, idempotence, réponse attendue et statuts) se trouve
+dans [`docs/pharmacy-integration-contract.md`](docs/pharmacy-integration-contract.md).
+Dans le Compose racine, le service utilise le PostgreSQL persistant `citizen-postgres`,
+appelle Sentinel sur le réseau Docker interne (`http://ms-pharmacy-sentinel:8004`)
+et partage avec lui `PHARMACY_INTEGRATION_API_TOKEN`. Hors de ce Compose, définir
+`PHARMACY_SENTINEL_BASE_URL` et `PHARMACY_SENTINEL_API_TOKEN` côté Citizen Layer,
+puis `PHARMACY_INTEGRATION_API_TOKEN` côté Sentinel avec la même valeur.
+Le Compose racine démarre aussi le frontend intégré sur `http://localhost:8090`
+par défaut (`CITIZEN_WEB_PORT` pour changer le port). Pour ce scénario, ne
+démarrez pas en parallèle le Compose autonome de ce service : il lancerait un
+second backend et une seconde base.
+
 ## IA et RAG
 
 Chaîne de l'assistant (`app/ai/`) :

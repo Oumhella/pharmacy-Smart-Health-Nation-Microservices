@@ -6,11 +6,19 @@ import json
 import logging
 from http.client import HTTPException as HttpProtocolError
 from typing import Any, Protocol
+
+import httpx
+
+from .config import Settings
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 logger = logging.getLogger(__name__)
+
+
+class SentinelIntegrationError(RuntimeError):
+    """Sentinel rejected or could not accept a private-pharmacy request."""
 
 
 class SentinelUnavailable(RuntimeError):
@@ -30,6 +38,8 @@ class SentinelAdapter(Protocol):
     def alerts(
         self, language: str | None = None, province_code: str | None = None
     ) -> list[dict[str, Any]]: ...
+
+    def submit_pharmacy_integration_request(self, payload: dict[str, Any]) -> dict[str, Any] | None: ...
 
 
 class PharmacySentinelClient:
@@ -148,3 +158,43 @@ class NullSentinelAdapter:
         self, language: str | None = None, province_code: str | None = None
     ) -> list[dict[str, Any]]:
         return []
+
+    def submit_pharmacy_integration_request(self, payload: dict[str, Any]) -> dict[str, Any] | None:
+        del payload
+        return None
+
+
+class CombinedPharmacySentinelClient(PharmacySentinelClient):
+    """Public read adapter plus the authenticated private-pharmacy request flow."""
+
+    def __init__(self, settings: Settings) -> None:
+        super().__init__(settings.pharmacy_sentinel_base_url or "", settings.pharmacy_sentinel_timeout_seconds)
+        self._settings = settings
+
+    def submit_pharmacy_integration_request(self, payload: dict[str, Any]) -> dict[str, Any]:
+        base_url = (self._settings.pharmacy_sentinel_base_url or "").rstrip("/")
+        token = self._settings.pharmacy_sentinel_api_token
+        if not base_url or not token:
+            raise SentinelIntegrationError("Sentinel integration URL or token is not configured")
+        try:
+            response = httpx.post(
+                f"{base_url}{self._settings.pharmacy_sentinel_request_path}",
+                json=payload,
+                headers={"Accept": "application/json", "Content-Type": "application/json",
+                         "Idempotency-Key": str(payload["externalRequestId"]), "Authorization": f"Bearer {token}"},
+                timeout=self._settings.pharmacy_sentinel_timeout_seconds,
+            )
+        except httpx.HTTPError as exc:
+            raise SentinelIntegrationError("Sentinel request failed") from exc
+        if response.status_code != 202:
+            raise SentinelIntegrationError(f"Sentinel returned HTTP {response.status_code}")
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise SentinelIntegrationError("Sentinel returned an invalid acceptance response") from exc
+        request_id = data.get("requestId") if isinstance(data, dict) else None
+        if not isinstance(data, dict) or data.get("status") != "PENDING_REVIEW":
+            raise SentinelIntegrationError("Sentinel returned an invalid acceptance response")
+        if not isinstance(request_id, str) or not request_id.strip():
+            raise SentinelIntegrationError("Sentinel returned an invalid acceptance response")
+        return {"accepted": True, "status": "PENDING_SENTINEL_REVIEW", "sentinelRequestId": request_id}
