@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import ma.healthnation.pharmacy.dto.ShortageAlertCandidate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -107,6 +108,75 @@ public class SanitarySignalRepository {
         sql.append(" order by detected_at desc, score desc limit ?");
         args.add(limit);
         return jdbc.query(sql.toString(), (rs, row) -> map(rs), args.toArray());
+    }
+
+    /**
+     * Returns only shortage clusters explicitly escalated by an administrator and still backed by
+     * the configured minimum number of active, recent office reports. The result is region-level;
+     * no office, pharmacist, sector, or supporting-report count is exposed.
+     */
+    public List<ShortageAlertCandidate> findCitizenShortageCandidates(
+            String regionCode, Instant recentSince, LocalDate currentPeriodSince,
+            int minimumOffices, int limit) {
+        var sql = new StringBuilder("""
+                select distinct on (signal.region_code, signal.subject)
+                       signal.id, signal.region_code,
+                       split_part(signal.subject, '|', 1) as medication_system,
+                       split_part(signal.subject, '|', 2) as medication_code,
+                       medication.international_nonproprietary_name as medication_name,
+                       count(distinct report.pharmacy_code)
+                           filter (where report.availability = 'OUT_OF_STOCK') as out_of_stock_count,
+                       count(distinct report.pharmacy_code)
+                           filter (where report.availability = 'LOW_STOCK') as low_stock_count,
+                       signal.period_start, signal.period_end, signal.detected_at
+                from sanitary_signal signal
+                join medication_catalog medication
+                  on medication.system = split_part(signal.subject, '|', 1)
+                 and medication.code = split_part(signal.subject, '|', 2)
+                 and medication.active
+                join shortage_report report
+                  on report.medication_system = medication.system
+                 and report.medication_code = medication.code
+                 and report.status = 'REPORTED'
+                 and report.reported_at >= ?
+                join pharmacy_office office
+                  on office.code = report.pharmacy_code
+                 and office.region_code = signal.region_code
+                 and office.active
+                where signal.signal_type = 'SHORTAGE_CLUSTER'
+                  and signal.status = 'ESCALATED'
+                  and signal.period_end >= ?
+                """);
+        var arguments = new ArrayList<Object>();
+        arguments.add(utc(recentSince));
+        arguments.add(currentPeriodSince);
+        if (regionCode != null && !regionCode.isBlank()) {
+            sql.append(" and signal.region_code = ?");
+            arguments.add(regionCode.strip().toUpperCase());
+        }
+        sql.append("""
+                group by signal.region_code, signal.subject, signal.id, medication.international_nonproprietary_name,
+                         signal.period_start, signal.period_end, signal.detected_at
+                having count(distinct report.pharmacy_code)
+                           filter (where report.availability = 'OUT_OF_STOCK') >= ?
+                    or count(distinct report.pharmacy_code)
+                           filter (where report.availability = 'LOW_STOCK') >= ?
+                order by signal.region_code, signal.subject, signal.detected_at desc, signal.id
+                limit ?
+                """);
+        arguments.add(minimumOffices);
+        arguments.add(minimumOffices);
+        arguments.add(limit);
+        return jdbc.query(sql.toString(), (rs, row) -> {
+            String candidateType = rs.getLong("out_of_stock_count") >= minimumOffices
+                    ? "OUT_OF_STOCK_CLUSTER" : "LOW_STOCK_CLUSTER";
+            return new ShortageAlertCandidate(
+                    rs.getObject("id", UUID.class), candidateType, rs.getString("region_code"),
+                    rs.getString("medication_system"), rs.getString("medication_code"),
+                    rs.getString("medication_name"), rs.getObject("period_start", LocalDate.class),
+                    rs.getObject("period_end", LocalDate.class),
+                    rs.getObject("detected_at", OffsetDateTime.class).toInstant());
+        }, arguments.toArray());
     }
 
     public Optional<Signal> findById(UUID id) {
