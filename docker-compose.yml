@@ -461,10 +461,22 @@ services:
       PSEUDONYM_KEY: ${DATA_HUB_PSEUDONYM_KEY}
       INS_FHIR_SYSTEM: ${DATA_HUB_INS_FHIR_SYSTEM:-urn:ma:ins}
       SOURCES_STATS: ${DATA_HUB_SOURCES_STATS:-}
-      HUB_TOKEN_URL: ${DATA_HUB_HUB_TOKEN_URL:-}
+      # Depuis le conteneur, la gateway est joignable via host.docker.internal.
+      HUB_TOKEN_URL: ${DATA_HUB_HUB_TOKEN_URL:-http://host.docker.internal:8080/oauth2/token}
       HUB_CLIENT_ID: ${DATA_HUB_HUB_CLIENT_ID:-}
       HUB_CLIENT_SECRET: ${DATA_HUB_HUB_CLIENT_SECRET:-}
       STATS_SCOPE: ${DATA_HUB_STATS_SCOPE:-stats.read}
+      # Validation JWT RS256 (contrats G1 ms-identite-ins).
+      # IDENTITY_ISSUER : NE PAS DEVINER. Renseigner la valeur EXACTE du claim "iss"
+      #   d'un vrai jeton. Pour la lire : http://localhost:8080/.well-known/openid-configuration
+      #   -> champ "issuer" (ou coller un jeton sur jwt.io). Laissée vide tant qu'elle est
+      #   inconnue : le service retombe sur son défaut (http://localhost:8001).
+      IDENTITY_ISSUER: ${IDENTITY_ISSUER:-}
+      # JWKS atteignable depuis le conteneur : la gateway expose /oauth2/jwks.
+      IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8080/oauth2/jwks}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-platform-api}
+      ROLES_CLAIM: ${ROLES_CLAIM:-roles}
+      ROLE_SUPERVISION: ${ROLE_SUPERVISION:-SUPER_ADMIN}
       COLLECTE_TIMEOUT_CONNEXION_S: ${DATA_HUB_COLLECTE_TIMEOUT_CONNEXION_S:-5}
       COLLECTE_TIMEOUT_LECTURE_S: ${DATA_HUB_COLLECTE_TIMEOUT_LECTURE_S:-10}
       COLLECTE_TAILLE_MAX_OCTETS: ${DATA_HUB_COLLECTE_TAILLE_MAX_OCTETS:-1048576}
@@ -556,14 +568,24 @@ services:
       - path: .env
         required: false
     environment:
+      # Profil dev par défaut : décodeur JWT HS256 hors-ligne, ms-recherche démarre
+      # sans ms-identite-ins ni gateway (même usage qu'en local). Pour l'intégration
+      # à la plateforme, définir SPRING_PROFILES_ACTIVE dans le .env racine.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       # Dans le réseau Docker, la base est joignable par son nom de service.
       RECHERCHE_DB_URL: "jdbc:postgresql://recherche-postgres:5432/${RECHERCHE_POSTGRES_DB:-recherche_db}"
       RECHERCHE_POSTGRES_USER: ${RECHERCHE_POSTGRES_USER:-recherche}
       RECHERCHE_POSTGRES_PASSWORD: ${RECHERCHE_POSTGRES_PASSWORD:-recherche-dev}
       # Entrepôt OMOP : lecture directe des vues recherche_vues, rôle en lecture seule.
-      ENTREPOT_DB_URL: "jdbc:postgresql://data-hub-postgres:5432/${DATA_HUB_POSTGRES_DB}"
+      ENTREPOT_DB_URL: "jdbc:postgresql://data-hub-postgres:5432/${DATA_HUB_POSTGRES_DB:-hdh}"
       ENTREPOT_DB_USER: ms_recherche_ro
-      ENTREPOT_DB_PASSWORD: ${DATA_HUB_RECHERCHE_RO_PASSWORD}
+      ENTREPOT_DB_PASSWORD: ${DATA_HUB_RECHERCHE_RO_PASSWORD:-}
+      # Validation des jetons INS (profil non-dev) : JWKS de ms-identite-ins vu via l'hôte.
+      IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://localhost:8001}
+      IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8001/oauth2/jwks}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-platform-api}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       recherche-postgres:
         condition: service_healthy
