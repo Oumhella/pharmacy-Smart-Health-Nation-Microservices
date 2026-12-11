@@ -1,3 +1,5 @@
+import { getTokenClaims } from './session';
+
 const clientId = import.meta.env.VITE_OAUTH_CLIENT_ID || 'pharmacy-sentinel';
 const gatewayUrl = import.meta.env.VITE_IDENTITY_GATEWAY_URL || 'http://localhost:8080';
 const callbackUrl = import.meta.env.VITE_OAUTH_REDIRECT_URI || 'http://localhost:5173/auth/callback';
@@ -73,7 +75,13 @@ async function exchangeAuthorizationCode() {
   if (result.id_token) localStorage.setItem('pharmacy-id-token', result.id_token);
   if (result.refresh_token) sessionStorage.setItem(refreshTokenKey, result.refresh_token);
   sessionStorage.removeItem('pharmacy-dev-token');
-  const returnTo = sessionStorage.getItem(returnToKey) || '/';
+  let returnTo = sessionStorage.getItem(returnToKey) || '/';
+  if (returnTo === '/') {
+    const roles = getTokenClaims(result.access_token).roles || [];
+    if (roles.includes('PHARMACIEN') && !roles.includes('ADMIN_PHARMACIE')) {
+      returnTo = '/pharmacien';
+    }
+  }
   sessionStorage.removeItem(verifierKey);
   sessionStorage.removeItem(stateKey);
   sessionStorage.removeItem(returnToKey);

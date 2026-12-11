@@ -9,13 +9,21 @@ import renderCollecteRoute from '../features/collecte/routes';
 import AuthCallback from '../shared/auth/AuthCallback';
 import AdminHome from '../features/admin/AdminHome';
 import { adminHome } from '../features/admin/navigation';
+import { getTokenClaims } from '../shared/auth/session';
 
 const renderRoutes = [renderOfficinesRoute, renderMedicationsRoute, renderSafetyRoute, renderCollecteRoute];
 
 export default function App() {
   const pathname = window.location.pathname.replace(/\/$/, '');
   if (pathname === '/auth/callback') return <AuthCallback />;
-  if (pathname === '' || pathname === adminHome) return <AdminHome />;
+  if (pathname === '') {
+    const roles = getTokenClaims().roles || [];
+    if (roles.includes('PHARMACIEN') && !roles.includes('ADMIN_PHARMACIE')) {
+      return <StocksPage path="/pharmacien" />;
+    }
+    return <AdminHome />;
+  }
+  if (pathname === adminHome) return <AdminHome />;
   if (isPharmacistPage(pathname)) return <StocksPage path={pathname} />;
   for (const render of renderRoutes) {
     const page = render(pathname);
