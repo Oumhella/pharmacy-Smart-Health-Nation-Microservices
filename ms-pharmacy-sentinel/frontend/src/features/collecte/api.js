@@ -1,3 +1,5 @@
+import { authenticatedFetch } from '../../shared/auth/oauth';
+
 // Calls whose error responses carry a business body (row errors, rejected batch) that the
 // shared request() helper does not return. Same base path and headers as request().
 const root = '/api/v1/sentinel';
@@ -6,7 +8,9 @@ export async function callApi(path, { token, method = 'GET', data } = {}) {
   const headers = { Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (data) headers['Content-Type'] = 'application/json';
-  const response = await fetch(root + path, { method, headers, body: data ? JSON.stringify(data) : undefined });
+  const response = await authenticatedFetch(root + path, {
+    method, headers, body: data ? JSON.stringify(data) : undefined,
+  }, token);
   const body = await response.json().catch(() => null);
   return { status: response.status, ok: response.ok, body };
 }

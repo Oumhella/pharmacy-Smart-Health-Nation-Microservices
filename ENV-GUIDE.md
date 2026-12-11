@@ -76,8 +76,28 @@ In `.env`, write `KEY=value` with no spaces around `=` and no quotes, except for
 
 ## 6. Start order and checks
 
-1. **service-registry.** `docker compose up -d --build`, then open `http://<registry host>:8761/`: the dashboard shows.
-2. **ms-identite-ins.** Prepare the keystore first (`ms-identite-ins/DEPLOYMENT.md`), then `docker compose up -d --build`.
+On the control plane, each LXC clones the repository and runs **its** service from `deploy-compose.control.yml` (repository root), with `scripts/control-plane.sh` (it passes the service's own `.env` to compose):
+
+| LXC | Once | Start | Logs |
+|---|---|---|---|
+| `172.16.1.241` | `scripts/setup-env.sh` | `scripts/control-plane.sh registry` | `scripts/control-plane.sh registry logs -f` |
+| `172.16.1.243` | `scripts/setup-env.sh` (also creates the keystore) | `scripts/control-plane.sh identity` | `… identity logs -f ms-identite-ins` |
+| `172.16.1.242` | `scripts/setup-env.sh` | `scripts/control-plane.sh gateway` | `… gateway logs -f api-gateway` |
+| `172.16.1.244` | | `scripts/control-plane.sh kafka`, then `scripts/create-kafka-topics.sh` | `… kafka logs -f` |
+
+G1's own LXC (`172.16.1.221`) runs two Compose files from the repository root:
+
+| File | Runs | Ports |
+|---|---|---|
+| `deploy-compose.g1-frontends.yml` | space-selector-ui, g1-portal-ui, admin-ui (static files served by nginx; the portal forwards `/api/` to the gateway) | 5174, 5173, 5178 |
+| `deploy-compose.g1-backends.yml` | ms-facturation-amo and ms-ia-fraude, each with its PostgreSQL (not published); optional fraud Kafka worker (`--profile kafka`) | 8002, 8003 |
+
+Each one: `docker compose -f <file> up -d --build`. The backends default to the plan's control-plane addresses (registry, identity, gateway issuer, Kafka) and advertise `172.16.1.221` to Eureka; set their database passwords (`FACTURATION_DB_PASSWORD`, `FRAUDE_POSTGRES_PASSWORD`) before the first start. The frontends' addresses are baked in when their images are built: after changing one (`G1_HOST`, `GATEWAY_URL`), build again.
+
+Each LXC runs `setup-env.sh` itself: no secret has to be copied between LXCs (the identity secrets and keystore are only used on `.243`, the gateway only needs its own Redis password, the registry has none). Then check, in this order:
+
+1. **service-registry.** Open `http://172.16.1.241:8761/`: the dashboard shows.
+2. **ms-identite-ins.** Started after the registry (the keystore is created by `setup-env.sh`).
    - `docker logs ms-identite-ins` shows `Started` and one `Seeded OAuth2 client` (or `already registered`) line per client.
    - `MS-IDENTITE-INS` appears in the Eureka dashboard with the identity host's IP.
 3. **api-gateway.** `docker compose up -d --build`, then:

@@ -17,7 +17,13 @@ Le profil `local` utilise H2 en mémoire et `create-drop` : données perdues à 
 
 ## Démarrage MySQL
 
-Créer la base et les trois tables du périmètre officiel avec [les instructions et le script local](MYSQL_G4_INTEGRATION.md). Les tables de facturation P4 ne figurent pas dans le SQL officiel : leur proposition séparée exige l'accord préalable G1/P4. Sans elles, `ddl-auto=validate` échouera. Le service ne lance pas de migration ni de script SQL. Ne pas combiner `mysql` et `local`.
+Creer la base avec le schema initial de [MYSQL_G4_INTEGRATION.md](MYSQL_G4_INTEGRATION.md). Depuis le schema racine, appliquer V1 a V5 dans l'ordre ; depuis le snapshot local G5 contenant V2/V3, appliquer V1, V4 et V5. Le service garde `ddl-auto=validate` et n'execute aucune migration au demarrage.
+
+### Publication du Bundle final
+
+Le producteur est desactive par defaut. Apres activation (`DISCHARGE_KAFKA_ENABLED=true`), Discharge publie `g5.discharge.final-bundle.finalized` sur `DISCHARGE_FINAL_BUNDLE_TOPIC` (defaut `g5.discharge.finalized`). L'enveloppe contient `eventId`, `eventType`, `schemaVersion`, `occurredAt`, `dischargeId` et le Bundle FHIR complet. La cle Kafka est stable ; la livraison at-least-once impose une deduplication par `eventId`. `acks=all` et l'idempotence limitent les doublons internes. Une panne conserve l'outbox et `WAITING_PUBLICATION`; apres ack broker, le workflow devient `PUBLISHED`. Cela ne confirme jamais un traitement ou un enregistrement dans G4.
+
+Ce topic est un contrat emis par G5. Depuis la version G4 de `ms-mdp-clinique` integree en decembre 2026, G4 consomme `g5.discharge.finalized` (groupe `ms-mdp-clinique`, variable `KAFKA_TOPIC_B`) : enveloppe `eventId`/`bundle`, deduplication par `eventId`, rejets vers `g5.discharge.finalized.dlq`, application du statut `finished` de l'Encounter. Un conteneur G4 construit avant cette version ecoute encore `g5.dossier.updated` : le reconstruire. Aucun consommateur G1, G2 ou G3 n'est concerne. Le topic G3 `g4.dossier.research-consented` ne doit pas recevoir ce Bundle. `discharge.dossier.updated` est uniquement l'apercu historique de reception. Selon la decision intergroupes, G4 ne fournit pas d'accuse de traitement ; `PUBLISHED` signifie uniquement ack Kafka.
 
 ```powershell
 cd ms-hospital-discharge

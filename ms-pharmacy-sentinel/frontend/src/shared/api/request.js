@@ -1,3 +1,5 @@
+import { authenticatedFetch } from '../auth/oauth';
+
 const root = '/api/v1/sentinel';
 
 export async function request(path, { token, method = 'GET', data, signal, headers: extraHeaders } = {}) {
@@ -5,9 +7,9 @@ export async function request(path, { token, method = 'GET', data, signal, heade
   if (token) headers.Authorization = `Bearer ${token}`;
   if (data) headers['Content-Type'] = 'application/json';
 
-  const response = await fetch(root + path, {
+  const response = await authenticatedFetch(root + path, {
     method, headers, body: data ? JSON.stringify(data) : undefined, signal,
-  });
+  }, token);
 
   if (!response.ok) {
     const messages = {
