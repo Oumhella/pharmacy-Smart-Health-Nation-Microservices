@@ -167,6 +167,7 @@ services:
     restart: unless-stopped
     networks:
       - smart-health-net
+      - api-gateway_default
 
   pharmacy-web:
     build:
@@ -648,6 +649,10 @@ services:
 networks:
   smart-health-net:
     driver: bridge
+  # API Gateway is launched from its own Compose project. Attach Pharmacy to
+  # that stack's network so its configured G1 URL (api-gateway:8080) resolves.
+  api-gateway_default:
+    external: true
 
 volumes:
   mysql_data:
