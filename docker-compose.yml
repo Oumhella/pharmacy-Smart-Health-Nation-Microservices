@@ -377,7 +377,9 @@ services:
     environment:
       EUREKA_ENABLED: "true"
       EUREKA_URL: http://service-registry:8761/eureka/
-      EUREKA_INSTANCE_HOSTNAME: ms-citizen-multilingual
+      # The API Gateway runs in its own Compose network. Advertise the published
+      # host endpoint so Eureka clients outside smart-health-net can reach it.
+      EUREKA_INSTANCE_HOSTNAME: host.docker.internal
       DATABASE_URL: postgresql://citizen:${CITIZEN_DB_PASSWORD:-change-me-local}@citizen-postgres:5432/citizen
       PHARMACY_SENTINEL_BASE_URL: http://ms-pharmacy-sentinel:8004
       PHARMACY_SENTINEL_REQUEST_PATH: /api/v1/sentinel/pharmacy-integration-requests
