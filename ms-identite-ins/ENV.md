@@ -97,15 +97,35 @@ Each client is created only if its redirect URIs are set. Rules for every URI:
 | `SUPERVISION_REDIRECT_URIS` | **Check** | list of URLs | empty = not created | `http://192.168.1.10:5175/auth/callback` | Port 5175 (5174 is the selector's). |
 | `SUPERVISION_POST_LOGOUT_REDIRECT_URIS` | **Check** | list of URLs | empty (dev: `http://localhost:5175/`) | `http://192.168.1.10:5175/` | The dashboard's home page after `/connect/logout` (the dashboard uses it). Keep the final `/`: it must match exactly. |
 | `MACERT_FRONT_CLIENT_ID` | Optional | client id | `macert-soc` | | S3 ms-macert-soc frontend (G4). Keep the default. |
+<<<<<<< HEAD
 | `MACERT_FRONT_REDIRECT_URIS` | **Check** | list of URLs | empty = not created | `http://192.168.1.10:5176/auth/callback` | Port 5176. Ask S3's team for the real URL on the server. |
 | `MACERT_FRONT_POST_LOGOUT_REDIRECT_URIS` | Optional | list of URLs | empty | `http://192.168.1.10:5176/` | Only if that frontend calls `/connect/logout`. |
+=======
+| `MACERT_FRONT_REDIRECT_URIS` | **Check** | list of URLs | empty = not created | `http://172.16.1.224:5176/auth/callback` | Port 5176. Ask S3's team for the real URL on the server. |
+| `MACERT_FRONT_POST_LOGOUT_REDIRECT_URIS` | Optional | list of URLs | empty | `http://172.16.1.224:5176/` | Only if that frontend calls `/connect/logout`. |
+| `MDP_PORTAL_CLIENT_ID` | Optional | client id | `mdp-portal` | | G4 ms-mdp-clinique patient portal (Dossier médical). Keep the default. |
+| `MDP_PORTAL_REDIRECT_URIS` | **Check** | list of URLs | empty = not created | `http://172.16.1.224:5174/auth/callback` | Port 5174 on G4's LXC. Add its origin to the gateway's `CORS_ALLOWED_ORIGINS`. |
+| `MDP_PORTAL_POST_LOGOUT_REDIRECT_URIS` | Optional | list of URLs | empty | `http://172.16.1.224:5174/` | Page the browser returns to after `/connect/logout`. |
+| `RECHERCHE_UI_CLIENT_ID` | Optional | client id | `recherche-ui` | | G3 ms-recherche frontend (Chercheur / Comité spaces). Keep the default. |
+| `RECHERCHE_UI_REDIRECT_URIS` | **Check** | list of URLs | empty = not created | `http://172.16.1.223:5177/auth/callback` | Port 5177 on G3's LXC (to confirm with them). Add its origin to the gateway's `CORS_ALLOWED_ORIGINS`. The selector's Chercheur / Comité tiles link to this frontend. |
+| `RECHERCHE_UI_POST_LOGOUT_REDIRECT_URIS` | Optional | list of URLs | empty | `http://172.16.1.223:5177/` | Page the browser returns to after `/connect/logout`. |
+| `G1_ADMIN_CLIENT_ID` | Optional | client id | `g1-admin` | | G1 admin-ui (account management, `SUPER_ADMIN` only). Keep the default. |
+| `G1_ADMIN_REDIRECT_URIS` | **Check** | list of URLs | empty = not created | `http://172.16.1.221:5178/auth/callback` | admin-ui on the G1 LXC, port 5178. Add its origin to the gateway's `CORS_ALLOWED_ORIGINS`. The selector's "Gestion des comptes" tile links to it. |
+| `G1_ADMIN_POST_LOGOUT_REDIRECT_URIS` | Optional | list of URLs | empty | `http://172.16.1.221:5178/` | Page the browser returns to after `/connect/logout`. |
+| `G1_ADMIN_ACCESS_TOKEN_TTL`, `G1_ADMIN_REFRESH_TOKEN_TTL` | Optional | duration | `10m`, `2h` | | Shorter than the other frontends on purpose: this client can create and deactivate accounts. |
+>>>>>>> 24489f0bcec911b3ed432a78c732716a49dbb8f8
 
 ### Token lifetimes (Advanced, not in `.env.example`)
 
 | Variables | Allowed values | Default | Guidelines |
 |---|---|---|---|
+<<<<<<< HEAD
 | `DEV_CLIENT_ACCESS_TOKEN_TTL`, `DEV_BACKOFFICE_CLIENT_ACCESS_TOKEN_TTL`, `ENTREPOT_CLIENT_ACCESS_TOKEN_TTL`, `DPI_INGEST_CLIENT_ACCESS_TOKEN_TTL`, `MDP_CLINIQUE_CLIENT_ACCESS_TOKEN_TTL`, `MACERT_SOC_CLIENT_ACCESS_TOKEN_TTL`, `CERTIFICATION_DM_IA_CLIENT_ACCESS_TOKEN_TTL`, `IDENTITE_INS_CLIENT_ACCESS_TOKEN_TTL`, `IA_FRAUDE_CLIENT_ACCESS_TOKEN_TTL`, `CITIZEN_MULTILINGUAL_CLIENT_ACCESS_TOKEN_TTL`, `PHARMACY_SENTINEL_SERVICE_CLIENT_ACCESS_TOKEN_TTL`, `HEALTH_DATA_EXCHANGE_CLIENT_ACCESS_TOKEN_TTL`, `SENTINEL_ACCESS_TOKEN_TTL`, `G1_PORTAL_ACCESS_TOKEN_TTL`, `SUPERVISION_ACCESS_TOKEN_TTL`, `MACERT_FRONT_ACCESS_TOKEN_TTL` | duration | `15m` | How long an access token works. Keep `15m`: a removed role or a deactivated account takes effect within that time. Do not deploy a short value used for testing (such as `2m`). |
 | `SENTINEL_REFRESH_TOKEN_TTL`, `G1_PORTAL_REFRESH_TOKEN_TTL`, `SUPERVISION_REFRESH_TOKEN_TTL`, `MACERT_FRONT_REFRESH_TOKEN_TTL` | duration | `8h` | A browser session left unused this long must log in again. Each refresh gives a new refresh token. `8h` covers a working day. |
+=======
+| `DEV_CLIENT_ACCESS_TOKEN_TTL`, `DEV_BACKOFFICE_CLIENT_ACCESS_TOKEN_TTL`, `ENTREPOT_CLIENT_ACCESS_TOKEN_TTL`, `DPI_INGEST_CLIENT_ACCESS_TOKEN_TTL`, `MDP_CLINIQUE_CLIENT_ACCESS_TOKEN_TTL`, `MACERT_SOC_CLIENT_ACCESS_TOKEN_TTL`, `CERTIFICATION_DM_IA_CLIENT_ACCESS_TOKEN_TTL`, `IDENTITE_INS_CLIENT_ACCESS_TOKEN_TTL`, `IA_FRAUDE_CLIENT_ACCESS_TOKEN_TTL`, `CITIZEN_MULTILINGUAL_CLIENT_ACCESS_TOKEN_TTL`, `PHARMACY_SENTINEL_SERVICE_CLIENT_ACCESS_TOKEN_TTL`, `HEALTH_DATA_EXCHANGE_CLIENT_ACCESS_TOKEN_TTL`, `SENTINEL_ACCESS_TOKEN_TTL`, `G1_PORTAL_ACCESS_TOKEN_TTL`, `SUPERVISION_ACCESS_TOKEN_TTL`, `MACERT_FRONT_ACCESS_TOKEN_TTL`, `MDP_PORTAL_ACCESS_TOKEN_TTL`, `RECHERCHE_UI_ACCESS_TOKEN_TTL` | duration | `15m` | How long an access token works. Keep `15m`: a removed role or a deactivated account takes effect within that time. Do not deploy a short value used for testing (such as `2m`). |
+| `SENTINEL_REFRESH_TOKEN_TTL`, `G1_PORTAL_REFRESH_TOKEN_TTL`, `SUPERVISION_REFRESH_TOKEN_TTL`, `MACERT_FRONT_REFRESH_TOKEN_TTL`, `MDP_PORTAL_REFRESH_TOKEN_TTL`, `RECHERCHE_UI_REFRESH_TOKEN_TTL` | duration | `8h` | A browser session left unused this long must log in again. Each refresh gives a new refresh token. `8h` covers a working day. |
+>>>>>>> 24489f0bcec911b3ed432a78c732716a49dbb8f8
 
 ## 6. First platform administrator
 

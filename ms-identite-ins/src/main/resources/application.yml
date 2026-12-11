@@ -129,6 +129,27 @@ identity:
       post-logout-redirect-uris: ${MACERT_FRONT_POST_LOGOUT_REDIRECT_URIS:}
       access-token-ttl: ${MACERT_FRONT_ACCESS_TOKEN_TTL:15m}
       refresh-token-ttl: ${MACERT_FRONT_REFRESH_TOKEN_TTL:8h}  # rotated at each use
+<<<<<<< HEAD
+=======
+    mdp-portal:                       # G4 ms-mdp-clinique patient portal (Dossier médical): public client
+      client-id: ${MDP_PORTAL_CLIENT_ID:mdp-portal}
+      redirect-uris: ${MDP_PORTAL_REDIRECT_URIS:}
+      post-logout-redirect-uris: ${MDP_PORTAL_POST_LOGOUT_REDIRECT_URIS:}
+      access-token-ttl: ${MDP_PORTAL_ACCESS_TOKEN_TTL:15m}
+      refresh-token-ttl: ${MDP_PORTAL_REFRESH_TOKEN_TTL:8h}  # rotated at each use
+    recherche-ui:                     # G3 ms-recherche frontend (Chercheur / Comité spaces): public client
+      client-id: ${RECHERCHE_UI_CLIENT_ID:recherche-ui}
+      redirect-uris: ${RECHERCHE_UI_REDIRECT_URIS:}
+      post-logout-redirect-uris: ${RECHERCHE_UI_POST_LOGOUT_REDIRECT_URIS:}
+      access-token-ttl: ${RECHERCHE_UI_ACCESS_TOKEN_TTL:15m}
+      refresh-token-ttl: ${RECHERCHE_UI_REFRESH_TOKEN_TTL:8h}  # rotated at each use
+    g1-admin:                         # G1 admin-ui (account management, SUPER_ADMIN): public client, short session
+      client-id: ${G1_ADMIN_CLIENT_ID:g1-admin}
+      redirect-uris: ${G1_ADMIN_REDIRECT_URIS:}
+      post-logout-redirect-uris: ${G1_ADMIN_POST_LOGOUT_REDIRECT_URIS:}
+      access-token-ttl: ${G1_ADMIN_ACCESS_TOKEN_TTL:10m}
+      refresh-token-ttl: ${G1_ADMIN_REFRESH_TOKEN_TTL:2h}   # rotated at each use; most powerful role: short session
+>>>>>>> 24489f0bcec911b3ed432a78c732716a49dbb8f8
 
   # CIN + one-time-password login (every role except SUPER_ADMIN). The code is e-mailed through
   # SMTP_HOST; without it no code can be delivered (dev: logged instead, see application-dev.yml).
