@@ -1,4 +1,4 @@
-import { getTokenClaims } from './session';
+import { getAccessToken, getDevToken, getTokenClaims } from './session';
 
 const clientId = import.meta.env.VITE_OAUTH_CLIENT_ID || 'pharmacy-sentinel';
 const gatewayUrl = import.meta.env.VITE_IDENTITY_GATEWAY_URL || 'http://localhost:8080';
@@ -9,6 +9,19 @@ const stateKey = 'pharmacy-oauth-state';
 const returnToKey = 'pharmacy-oauth-return-to';
 const refreshTokenKey = 'pharmacy-oauth-refresh-token';
 let callbackExchange;
+let refreshExchange;
+
+function authError(message, status = 401) {
+  const error = new Error(message);
+  error.status = status;
+  return error;
+}
+
+function clearExpiredSession() {
+  localStorage.removeItem('token');
+  localStorage.removeItem('pharmacy-id-token');
+  sessionStorage.removeItem(refreshTokenKey);
+}
 
 function base64Url(bytes) {
   let binary = '';
@@ -73,7 +86,9 @@ async function exchangeAuthorizationCode() {
 
   localStorage.setItem('token', result.access_token);
   if (result.id_token) localStorage.setItem('pharmacy-id-token', result.id_token);
+  else localStorage.removeItem('pharmacy-id-token');
   if (result.refresh_token) sessionStorage.setItem(refreshTokenKey, result.refresh_token);
+  else sessionStorage.removeItem(refreshTokenKey);
   sessionStorage.removeItem('pharmacy-dev-token');
   let returnTo = sessionStorage.getItem(returnToKey) || '/';
   if (returnTo === '/') {
@@ -86,6 +101,92 @@ async function exchangeAuthorizationCode() {
   sessionStorage.removeItem(stateKey);
   sessionStorage.removeItem(returnToKey);
   return returnTo;
+}
+
+/** Refreshes an expiring public-client session. G1 rotates refresh tokens, so callers share one request. */
+export async function refreshAccessToken(expectedAccessToken) {
+  const currentToken = localStorage.getItem('token');
+  if (expectedAccessToken && currentToken && expectedAccessToken !== currentToken) return currentToken;
+  if (refreshExchange) return refreshExchange;
+
+  const refreshToken = sessionStorage.getItem(refreshTokenKey);
+  if (!refreshToken) throw authError('La session a expiré. Reconnectez-vous.');
+
+  const exchange = (async () => {
+    let response;
+    try {
+      response = await fetch(`${gatewayUrl}/oauth2/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'refresh_token',
+          client_id: clientId,
+          refresh_token: refreshToken,
+        }),
+      });
+    } catch {
+      throw authError('Impossible de joindre G1 pour renouveler la session. Réessayez.', 503);
+    }
+
+    const result = await response.json().catch(() => null);
+    if (response.status === 400 || response.status === 401) {
+      clearExpiredSession();
+      throw authError('La session a expiré. Reconnectez-vous.');
+    }
+    if (!response.ok) {
+      throw authError('G1 ne peut pas renouveler la session pour le moment. Réessayez.', response.status || 503);
+    }
+    // G1 rotates refresh tokens: never keep using the token that was just consumed.
+    if (!result?.access_token || !result.refresh_token) {
+      clearExpiredSession();
+      throw authError('G1 a retourné une réponse de renouvellement incomplète. Reconnectez-vous.');
+    }
+
+    localStorage.setItem('token', result.access_token);
+    sessionStorage.setItem(refreshTokenKey, result.refresh_token);
+    if (result.id_token) localStorage.setItem('pharmacy-id-token', result.id_token);
+    return result.access_token;
+  })();
+
+  refreshExchange = exchange;
+  try {
+    return await exchange;
+  } finally {
+    if (refreshExchange === exchange) refreshExchange = null;
+  }
+}
+
+/** Adds the current access token, renews it near expiry, and retries one unauthorized response. */
+export async function authenticatedFetch(url, options = {}, fallbackToken) {
+  const devToken = import.meta.env.DEV ? getDevToken() : null;
+  let accessToken = getAccessToken() || (import.meta.env.DEV ? fallbackToken : null);
+  const usingDevToken = Boolean(devToken && accessToken === devToken);
+
+  if (accessToken && !usingDevToken) {
+    const expiresAt = Number(getTokenClaims(accessToken).exp);
+    if (Number.isFinite(expiresAt) && expiresAt <= Math.floor(Date.now() / 1000) + 45) {
+      try {
+        accessToken = await refreshAccessToken(accessToken);
+      } catch (error) {
+        if (error.status === 401) throw error;
+        // An access token that is still valid can serve this request while G1 recovers.
+      }
+    }
+  }
+
+  const send = bearer => {
+    const headers = new Headers(options.headers || {});
+    if (bearer) headers.set('Authorization', `Bearer ${bearer}`);
+    else headers.delete('Authorization');
+    return fetch(url, { ...options, headers });
+  };
+
+  let response = await send(accessToken);
+  if (response.status === 401 && accessToken && !usingDevToken) {
+    accessToken = await refreshAccessToken(accessToken);
+    response = await send(accessToken);
+  }
+  return response;
 }
 
 export async function logoutFromG1() {
