@@ -128,11 +128,13 @@ services:
       IDENTITY_ISSUER: ${PHARMACY_IDENTITY_ISSUER:-${IDENTITY_ISSUER:-http://localhost:8001}}
       IDENTITY_JWK_SET_URI: ${PHARMACY_IDENTITY_JWK_SET_URI:-${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8001/oauth2/jwks}}
       PHARMACY_IDENTITY_URL: ${PHARMACY_IDENTITY_URL:-http://host.docker.internal:8001}
+      PHARMACY_INTEGRATION_API_TOKEN: ${PHARMACY_INTEGRATION_API_TOKEN:-}
       PHARMACY_BILLING_URL: ${PHARMACY_BILLING_URL:-http://host.docker.internal:8002}
       PHARMACY_DPI_URL: ${PHARMACY_DPI_URL:-http://host.docker.internal:8012}
       SPRING_PROFILES_ACTIVE: ${PHARMACY_SPRING_PROFILES_ACTIVE:-}
-      KAFKA_BOOTSTRAP_SERVERS: ${PHARMACY_KAFKA_BOOTSTRAP_SERVERS:-host.docker.internal:9092}
-      PHARMACY_DISPENSATION_TOPIC: ${PHARMACY_DISPENSATION_TOPIC:-g2.dispensation.completed}
+      KAFKA_BOOTSTRAP_SERVERS: ${PHARMACY_KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      PHARMACY_DISPENSATION_PRIVATE_TOPIC: ${PHARMACY_DISPENSATION_PRIVATE_TOPIC:-g2.dispensation.private.completed}
+      PHARMACY_DISPENSATION_PUBLIC_TOPIC: ${PHARMACY_DISPENSATION_PUBLIC_TOPIC:-g4.dispensation.public.completed}
       PHARMACY_DEMO_INS: ${PHARMACY_DEMO_INS:-INS-MA-2026-77120345}
       PHARMACY_DEMO_PHARMACIST_UID: ${PHARMACY_DEMO_PHARMACIST_UID:-demo}
       PHARMACY_DEMO_PHARMACIST_UID_2: ${PHARMACY_DEMO_PHARMACIST_UID_2:-demo2}
@@ -154,6 +156,10 @@ services:
     depends_on:
       pharmacy-db:
         condition: service_healthy
+      kafka:
+        condition: service_healthy
+      kafka-pharmacy-init:
+        condition: service_completed_successfully
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -241,6 +247,25 @@ services:
     networks:
       - smart-health-net
 
+  # The pharmacy publisher uses one topic per sector. Provision both before
+  # starting the API because auto-topic creation is disabled on the broker.
+  kafka-pharmacy-init:
+    image: apache/kafka:4.4.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      PHARMACY_DISPENSATION_PRIVATE_TOPIC: ${PHARMACY_DISPENSATION_PRIVATE_TOPIC:-g2.dispensation.private.completed}
+      PHARMACY_DISPENSATION_PUBLIC_TOPIC: ${PHARMACY_DISPENSATION_PUBLIC_TOPIC:-g4.dispensation.public.completed}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        for topic in "$$PHARMACY_DISPENSATION_PRIVATE_TOPIC" "$$PHARMACY_DISPENSATION_PUBLIC_TOPIC"; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
+        done
+    networks:
+      - smart-health-net
+
   kafka-fraude-init:
     image: apache/kafka:4.4.0
     depends_on:
@@ -320,6 +345,26 @@ services:
   #   networks:
   #     - smart-health-net
   #
+  # Citizen Layer has its own persistent database: the integration requests
+  # contain personal data and must survive app restarts.
+  citizen-postgres:
+    image: pgvector/pgvector:pg16
+    container_name: citizen-postgres
+    environment:
+      POSTGRES_DB: citizen
+      POSTGRES_USER: citizen
+      POSTGRES_PASSWORD: ${CITIZEN_DB_PASSWORD:-change-me-local}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U citizen -d citizen"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    volumes:
+      - citizen_data:/var/lib/postgresql/data
+      - ./ms-citizen-multilingual/db/init.sql:/docker-entrypoint-initdb.d/01-citizen.sql:ro
+    networks:
+      - smart-health-net
+
   # ms-citizen-multilingual s'enregistre comme MS-CITIZEN-MULTILINGUAL ; le
   # hostname annoncé est son nom de service, résolu par toute gateway présente
   # sur smart-health-net. Hors de ce réseau (stack api-gateway séparée), la
@@ -333,9 +378,31 @@ services:
       EUREKA_ENABLED: "true"
       EUREKA_URL: http://service-registry:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: ms-citizen-multilingual
+      DATABASE_URL: postgresql://citizen:${CITIZEN_DB_PASSWORD:-change-me-local}@citizen-postgres:5432/citizen
+      PHARMACY_SENTINEL_BASE_URL: http://ms-pharmacy-sentinel:8004
+      PHARMACY_SENTINEL_REQUEST_PATH: /api/v1/sentinel/pharmacy-integration-requests
+      PHARMACY_SENTINEL_API_TOKEN: ${PHARMACY_INTEGRATION_API_TOKEN:-}
+      PHARMACY_SENTINEL_TIMEOUT_SECONDS: 10
     depends_on:
       service-registry:
         condition: service_started
+      citizen-postgres:
+        condition: service_healthy
+      pharmacy-api:
+        condition: service_started
+    networks:
+      - smart-health-net
+
+  # Frontend for the same Citizen backend above. Keep it in this shared stack
+  # so its /api proxy reaches the integrated backend rather than a second stack.
+  citizen-frontend:
+    build: ./ms-citizen-multilingual/frontend
+    container_name: ms-citizen-multilingual-frontend
+    ports:
+      - "${CITIZEN_WEB_PORT:-8090}:80"
+    depends_on:
+      - ms-citizen-multilingual
+    restart: unless-stopped
     networks:
       - smart-health-net
 
@@ -583,6 +650,7 @@ networks:
 volumes:
   mysql_data:
   pharmacy_data:
+  citizen_data:
   data-hub-pgdata:
   recherche-pgdata:
   fraude-postgres-data:

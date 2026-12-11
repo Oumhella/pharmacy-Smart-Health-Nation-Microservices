@@ -28,6 +28,8 @@ spring:
           jwk-set-uri: ${IDENTITY_JWK_SET_URI:http://localhost:8080/oauth2/jwks}
           audiences: ${JWT_AUDIENCE:platform-api}
 pharmacy:
+  integration:
+    api-token: ${PHARMACY_INTEGRATION_API_TOKEN:}
   assignment:
     g1-client-id: ${PHARMACY_ASSIGNMENT_G1_CLIENT_ID:}
     g1-client-secret: ${PHARMACY_ASSIGNMENT_G1_CLIENT_SECRET:}

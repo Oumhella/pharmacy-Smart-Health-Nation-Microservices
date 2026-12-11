@@ -3,7 +3,7 @@ import PharmacyAdminLayout from '../../shared/layout/PharmacyAdminLayout';
 import SessionRequired from '../../shared/auth/SessionRequired';
 import { getAccessToken, getTokenClaims } from '../../shared/auth/session';
 import Icon from '../../shared/ui/Icon';
-import { directory, privateOfficeImport } from '../officines/paths';
+import { directory, privateOfficeImport, privatePharmacyApplications } from '../officines/paths';
 import { catalog } from '../medications/paths';
 import { adminConsolidation } from '../safety/paths';
 import { adminNetwork, adminSignals, adminStatistics } from '../collecte/paths';
@@ -15,6 +15,9 @@ const tasks = [
   { scope: 'private', label: 'Secteur privé', icon: 'upload', title: 'Officines privées',
     description: 'Importez un fichier CSV et vérifiez ses lignes avant l’enregistrement.',
     href: privateOfficeImport, action: 'Ouvrir l’import CSV' },
+  { scope: 'private', label: 'Secteur privé', icon: 'users', title: 'Demandes d’intégration',
+    description: 'Examinez les demandes citoyennes et créez le compte G1 et l’officine après validation.',
+    href: privatePharmacyApplications, action: 'Traiter les demandes' },
 ];
 
 const toolGroups = [

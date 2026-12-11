@@ -2,8 +2,8 @@
 
 The Citizen Layer never reads Sentinel's database. Public portal requests are
 validated and stored locally, then this adapter forwards the reviewed contract
-to Sentinel over HTTP. The base URL and optional bearer token are configuration
-only; nothing is ever called directly from the browser.
+to Sentinel over HTTP. The base URL and bearer token are server-side
+configuration only; nothing is ever called directly from the browser.
 """
 
 from typing import Any, Protocol
@@ -64,14 +64,15 @@ class HttpSentinelAdapter(NullSentinelAdapter):
 
     def submit_pharmacy_integration_request(self, payload: dict[str, Any]) -> dict[str, Any]:
         base_url = (self._settings.pharmacy_sentinel_base_url or "").rstrip("/")
+        if not base_url or not self._settings.pharmacy_sentinel_api_token:
+            raise SentinelIntegrationError("Sentinel integration URL or token is not configured")
         url = f"{base_url}{self._settings.pharmacy_sentinel_request_path}"
         headers = {
             "Accept": "application/json",
             "Content-Type": "application/json",
             "Idempotency-Key": str(payload["externalRequestId"]),
+            "Authorization": f"Bearer {self._settings.pharmacy_sentinel_api_token}",
         }
-        if self._settings.pharmacy_sentinel_api_token:
-            headers["Authorization"] = f"Bearer {self._settings.pharmacy_sentinel_api_token}"
         try:
             response = httpx.post(
                 url,
@@ -81,14 +82,19 @@ class HttpSentinelAdapter(NullSentinelAdapter):
             )
         except httpx.HTTPError as exc:
             raise SentinelIntegrationError("Sentinel request failed") from exc
-        if response.status_code not in (200, 201, 202, 409):
+        if response.status_code != 202:
             raise SentinelIntegrationError(f"Sentinel returned HTTP {response.status_code}")
         try:
             data = response.json()
         except ValueError:
-            data = {}
+            raise SentinelIntegrationError("Sentinel returned an invalid acceptance response")
+        if not isinstance(data, dict):
+            raise SentinelIntegrationError("Sentinel returned an invalid acceptance response")
+        request_id = data.get("requestId")
+        if data.get("status") != "PENDING_REVIEW" or not isinstance(request_id, str) or not request_id.strip():
+            raise SentinelIntegrationError("Sentinel returned an invalid acceptance response")
         return {
-            "accepted": response.status_code in (200, 201, 202, 409),
-            "status": data.get("status", "PENDING_SENTINEL_REVIEW"),
-            "sentinelRequestId": data.get("requestId") or data.get("sentinelRequestId"),
+            "accepted": True,
+            "status": "PENDING_SENTINEL_REVIEW",
+            "sentinelRequestId": request_id,
         }

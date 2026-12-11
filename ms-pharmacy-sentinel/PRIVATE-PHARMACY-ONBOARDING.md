@@ -1,15 +1,27 @@
-# Demande de rattachement d'une pharmacie privée
+# Private pharmacy integration and review
 
-Le formulaire public multilingue est en attente de coordination avec son groupe propriétaire. Aucun endpoint de soumission n'est exposé avant accord sur le contrat du formulaire.
+## Citizen Layer to Sentinel
 
-La migration V17 prépare `private_pharmacy_application` pour recevoir le payload convenu (`form_payload` JSONB), un identifiant de demande externe, le statut de revue, l'identifiant G1 de l'administrateur ayant traité la demande et le code de pharmacie créé après approbation. Les champs métier détaillés restent ceux du formulaire à confirmer.
+The Citizen Layer sends an application to `POST /api/v1/sentinel/pharmacy-integration-requests`. It supplies an `Idempotency-Key` equal to `externalRequestId` and the shared integration bearer token. Sentinel stores the validated request and returns HTTP `202` with a request ID and `PENDING_REVIEW`. Submission does not create a pharmacy or a G1 account.
 
-Flux à raccorder après accord : `RECEIVED` → `UNDER_REVIEW` → `APPROVED` ou `REJECTED`. Une approbation créera une pharmacie `PRIVATE`; elle ne doit pas utiliser la création directe des pharmacies publiques.
+Configure the same non-empty `PHARMACY_INTEGRATION_API_TOKEN` in the root `.env` for both `pharmacy-api` and `ms-citizen-multilingual`. The Citizen Layer calls Sentinel over the Compose network at `http://ms-pharmacy-sentinel:8004`; the integration endpoint is intentionally server-to-server and does not use a browser token.
 
-La surveillance expose les consolidations privées agrégées. Les fiches nominatives, coordonnées détaillées, affectations et opérations d'administration restent réservées aux pharmacies publiques dans les API d'administration actuelles.
+## Admin review
 
-## Topics de dispensation
+Pharmacy administrators use **Administration → Secteur privé → Demandes d’intégration**, or open `/admin/officines-privees/demandes`. The API is restricted to a JWT with the `ADMIN_PHARMACIE` role:
 
-`PHARMACY_DISPENSATION_PRIVATE_TOPIC` et `PHARMACY_DISPENSATION_PUBLIC_TOPIC` configurent les destinations. Le secteur est figé dans l'outbox à la confirmation, puis le publisher choisit le topic à partir de cette valeur et ajoute l'en-tête Kafka `pharmacy-sector`. Le payload FHIR `MedicationDispense` reste inchangé.
+| Action | Endpoint | Effect |
+| --- | --- | --- |
+| List/filter/page | `GET /api/v1/sentinel/admin/pharmacy-integration-requests?status=RECEIVED&page=0&size=25` | Returns application summaries without document content. Omit `status` to show all states. |
+| Read application | `GET /api/v1/sentinel/admin/pharmacy-integration-requests/{requestId}` | Returns the submitted form and attached files. |
+| Start review | `POST /api/v1/sentinel/admin/pharmacy-integration-requests/{requestId}/review` | Changes `RECEIVED` to `UNDER_REVIEW`. |
+| Approve | `POST /api/v1/sentinel/admin/pharmacy-integration-requests/{requestId}/approve` | Verifies/reuses or creates the G1 pharmacist, creates a `PRIVATE` pharmacy, and assigns that pharmacist to it. Optional body: `{"note":"..."}`. |
+| Reject | `POST /api/v1/sentinel/admin/pharmacy-integration-requests/{requestId}/reject` | Changes `UNDER_REVIEW` to `REJECTED`; body must include a non-empty `note`. |
 
-Les valeurs par défaut sont `g2.dispensation.private.completed` et `g4.dispensation.public.completed`. Les groupes consommateurs doivent confirmer les noms et le contrat final avant un déploiement partagé.
+The allowed flow is `RECEIVED → UNDER_REVIEW → APPROVED|REJECTED`. Approval is the only step that provisions the pharmacist and pharmacy. It uses the stable code `PRV-{requestId}` so a repeated request cannot create a second office. A rejected request stays in the review history and does not create either resource. G1 identity settings are `PHARMACY_ASSIGNMENT_G1_CLIENT_ID` and `PHARMACY_ASSIGNMENT_G1_CLIENT_SECRET`; the machine client needs the pharmacist directory/registration scopes agreed with G1. A G1 identity conflict or territory validation error is returned to the admin and leaves the application under review so it can be corrected and retried.
+
+The form territory catalog currently matches Sentinel's demo territory seed. Replace it with the official shared Morocco territory catalog when the service owners provide that contract; do not accept client-supplied region/province/commune combinations that fail Sentinel's territory validation.
+
+## Dispensation Kafka topics
+
+Sentinel reads `PHARMACY_DISPENSATION_PRIVATE_TOPIC` and `PHARMACY_DISPENSATION_PUBLIC_TOPIC`. The root Compose stack creates both topics in its Kafka broker before starting `pharmacy-api` (`kafka-pharmacy-init`). Defaults are `g2.dispensation.private.completed` and `g4.dispensation.public.completed`; override them in the root `.env` if the consumer groups agree on different names. The service selects a topic from the office sector recorded by the backend, not from a request field. Public events go to the Group 4 topic; private events go to the private topic. Consumers must still agree on the final event schema and topic ownership before shared deployment.
