@@ -31,12 +31,23 @@ Portail frontend : `http://localhost:5173`. Au démarrage, le log indique le
 stockage retenu (`storage: in-memory` ou `storage: PostgreSQL ...`, sans mot de
 passe).
 
-Pour afficher les pharmacies réelles, démarrez aussi `ms-pharmacy-sentinel` et
-réglez `PHARMACY_SENTINEL_BASE_URL=http://localhost:8004` dans `.env`. Le client
-public (`app/sentinel.py`) utilise un délai de 3 secondes, configurable avec
-`PHARMACY_SENTINEL_TIMEOUT_SECONDS`, et renvoie HTTP 503 si Sentinel ne répond
-pas. Le contrat public actuel ne fournit pas les heures d'ouverture ni le statut
-de garde : le portail les présente comme inconnus et désactive « ouvert maintenant ».
+Pour afficher les pharmacies, démarrez aussi `ms-pharmacy-sentinel`. Si le
+backend Citizen tourne directement sur Windows, réglez
+`PHARMACY_SENTINEL_BASE_URL=http://localhost:8004` dans `.env`. Si le backend
+Citizen tourne dans Docker, utilisez
+`PHARMACY_SENTINEL_BASE_URL=http://host.docker.internal:8004` : dans le
+conteneur, `localhost` désigne le conteneur Citizen lui-même.
+
+Le client public (`app/sentinel.py`) utilise un délai de 3 secondes,
+configurable avec `PHARMACY_SENTINEL_TIMEOUT_SECONDS`, et renvoie HTTP 503 si
+Sentinel est indisponible ou renvoie une réponse invalide. Le portail propose
+une liste de villes tirées des adresses Sentinel, une recherche de médicament,
+un tri par distance après autorisation de géolocalisation, et un avertissement
+si le dernier horodatage de disponibilité manque ou date de plus de 24 heures.
+Le contrat public actuel ne fournit pas les heures d'ouverture ni le statut de
+garde : ces informations restent inconnues et « ouvert maintenant » est
+désactivé. Sans données d'inventaire positives, l'absence de résultat pour un
+médicament ne prouve pas qu'il est indisponible.
 
 ### Démo sans Groq (mode local)
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from http.client import HTTPException as HttpProtocolError
 from typing import Any, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -46,7 +47,15 @@ class PharmacySentinelClient:
         try:
             with urlopen(request, timeout=self.timeout_seconds) as response:
                 payload = json.loads(response.read().decode("utf-8"))
-        except (HTTPError, URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        except (
+            HTTPError,
+            URLError,
+            TimeoutError,
+            OSError,
+            HttpProtocolError,
+            UnicodeDecodeError,
+            json.JSONDecodeError,
+        ) as exc:
             logger.warning("Pharmacy Sentinel request failed (%s)", type(exc).__name__)
             raise SentinelUnavailable("Pharmacy Sentinel is unavailable") from exc
 
