@@ -27,6 +27,9 @@ class DispensationConfiguration {
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
                         // This one endpoint authenticates its own server-to-server bearer token.
                         .requestMatchers(HttpMethod.POST, "/api/v1/sentinel/pharmacy-integration-requests").permitAll()
+                        // The integration endpoint validates its opaque server-to-server token itself.
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/sentinel/pharmacy-integration/shortage-alert-candidates").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/sentinel/public/pharmacies",
                                 "/api/v1/sentinel/public/medications", "/api/v1/sentinel/public/availability").permitAll()
                         .anyRequest().authenticated())
@@ -40,8 +43,11 @@ class DispensationConfiguration {
     }
 
     private static boolean isIntegrationRequest(HttpServletRequest request) {
-        return HttpMethod.POST.matches(request.getMethod())
-                && "/api/v1/sentinel/pharmacy-integration-requests".equals(request.getServletPath());
+        return (HttpMethod.POST.matches(request.getMethod())
+                    && "/api/v1/sentinel/pharmacy-integration-requests".equals(request.getServletPath()))
+                || (HttpMethod.GET.matches(request.getMethod())
+                    && "/api/v1/sentinel/pharmacy-integration/shortage-alert-candidates"
+                            .equals(request.getServletPath()));
     }
 
     @Bean

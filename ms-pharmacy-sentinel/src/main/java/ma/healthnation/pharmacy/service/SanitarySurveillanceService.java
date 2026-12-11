@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import ma.healthnation.pharmacy.config.SurveillanceSettings;
+import ma.healthnation.pharmacy.dto.ShortageAlertCandidate;
 import ma.healthnation.pharmacy.repository.SanitarySignalRepository;
 import ma.healthnation.pharmacy.repository.SanitarySignalRepository.Signal;
 import org.slf4j.Logger;
@@ -137,6 +138,18 @@ public class SanitarySurveillanceService {
         }
         int size = limit == null ? 100 : Math.max(1, Math.min(limit, 500));
         return signals.find(status, regionCode, size);
+    }
+
+    /**
+     * Server-to-server feed for the Citizen Layer. Escalation is an admin review outcome, not
+     * publication: the consumer must still validate/localize and publish an alert itself.
+     */
+    @Transactional(readOnly = true)
+    public List<ShortageAlertCandidate> citizenShortageCandidates(String regionCode, Integer limit) {
+        int size = limit == null ? 100 : Math.max(1, Math.min(limit, 100));
+        Instant now = clock.instant();
+        return signals.findCitizenShortageCandidates(regionCode, now.minus(java.time.Duration.ofDays(7)),
+                LocalDate.ofInstant(now, ZONE).minusDays(7), settings.shortageClusterMinOffices(), size);
     }
 
     @Transactional(readOnly = true)

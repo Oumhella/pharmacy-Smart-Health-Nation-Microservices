@@ -26,6 +26,9 @@ premier module de rupture, son API et les contrats restant à valider.
 Consultez [Consolidation territoriale des ruptures](SHORTAGE-CONSOLIDATION.md)
 pour l'API, le mode de démonstration et le raccordement futur au référentiel M1.
 
+Consultez [Flux citoyen des candidates d’alertes de rupture](CITIZEN-SHORTAGE-FEED.md)
+pour le contrat serveur-à-serveur vers le portail multilingue.
+
 Consultez [Pharmacovigilance](PHARMACOVIGILANCE.md) pour les déclarations locales,
 les règles de confidentialité et la frontière avec la notification officielle.
 
