@@ -26,6 +26,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    networks:
+      - smart-health-net
 
   api-gateway:
     build: .
@@ -45,7 +47,7 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       # Registry shared with the business services. On the classroom network,
       # EUREKA_URL in .env points at the registry host (172.16.1.241:8761).
-      EUREKA_URL: ${EUREKA_URL:-http://host.docker.internal:8761/eureka/}
+      EUREKA_URL: http://service-registry:8761/eureka/
     # Reach host-published ports advertised by services registered with a
     # host.docker.internal hostname (single-host development).
     extra_hosts:
@@ -53,8 +55,15 @@ services:
     ports:
       # Same port inside and outside: Eureka advertises EUREKA_INSTANCE_IP_ADDRESS:8080.
       - "8080:8080"
+    networks:
+      - smart-health-net
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
+
+networks:
+  smart-health-net:
+    external: true
+    name: smart-health-net

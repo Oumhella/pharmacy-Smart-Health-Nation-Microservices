@@ -11,6 +11,8 @@ services:
     volumes:
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - citizen-pgdata:/var/lib/postgresql/data
+    networks:
+      - smart-health-net
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U citizen -d citizen"]
       interval: 5s
@@ -29,10 +31,11 @@ services:
       # Sur le réseau de TP, remplacer les deux adresses par celles des hôtes
       # (par exemple EUREKA_URL=http://192.168.1.10:8761/eureka/ et
       # EUREKA_INSTANCE_HOSTNAME=192.168.1.12).
-      EUREKA_ENABLED: "${EUREKA_ENABLED:-false}"
-      EUREKA_URL: "${EUREKA_URL:-http://host.docker.internal:8761/eureka/}"
-      EUREKA_INSTANCE_HOSTNAME: "${EUREKA_INSTANCE_HOSTNAME:-host.docker.internal}"
-      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "${EUREKA_INSTANCE_PREFER_IP_ADDRESS:-false}"
+      EUREKA_ENABLED: "true"
+      EUREKA_URL: "http://service-registry:8761/eureka/"
+      EUREKA_INSTANCE_HOSTNAME: "ms-citizen-multilingual"
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      PHARMACY_SENTINEL_BASE_URL: "http://ms-pharmacy-sentinel:8004"
     ports:
       - "8005:8005"
     # Permet de joindre le registre et d'être joint via l'hôte Docker.
@@ -41,6 +44,8 @@ services:
     depends_on:
       citizen-postgres:
         condition: service_healthy
+    networks:
+      - smart-health-net
     read_only: true
     tmpfs:
       - /tmp
@@ -53,7 +58,14 @@ services:
       - "80:80"
     depends_on:
       - ms-citizen-multilingual
+    networks:
+      - smart-health-net
     restart: unless-stopped
 
 volumes:
   citizen-pgdata:
+
+networks:
+  smart-health-net:
+    external: true
+    name: smart-health-net

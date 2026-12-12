@@ -11,13 +11,13 @@ services:
       PHARMACY_DB_URL: jdbc:postgresql://pharmacy-db:5432/pharmacy
       PHARMACY_DB_PASSWORD: ${PHARMACY_DB_PASSWORD:?Set PHARMACY_DB_PASSWORD in .env}
       IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://localhost:8080}
-      IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8080/oauth2/jwks}
-      PHARMACY_IDENTITY_URL: ${PHARMACY_IDENTITY_URL:-http://host.docker.internal:8080}
+      IDENTITY_JWK_SET_URI: http://api-gateway:8080/oauth2/jwks
+      PHARMACY_IDENTITY_URL: http://api-gateway:8080
       PHARMACY_ASSIGNMENT_G1_CLIENT_ID: ${PHARMACY_ASSIGNMENT_G1_CLIENT_ID:-ms-pharmacy-sentinel}
       PHARMACY_ASSIGNMENT_G1_CLIENT_SECRET: ${PHARMACY_ASSIGNMENT_G1_CLIENT_SECRET:-}
       PHARMACY_BILLING_URL: ${PHARMACY_BILLING_URL:-http://host.docker.internal:8002}
       PHARMACY_DPI_URL: ${PHARMACY_DPI_URL:-http://host.docker.internal:8012}
-      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-host.docker.internal:9092}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       PHARMACY_DISPENSATION_PRIVATE_TOPIC: ${PHARMACY_DISPENSATION_PRIVATE_TOPIC:-g2.dispensation.private.completed}
       PHARMACY_DISPENSATION_PUBLIC_TOPIC: ${PHARMACY_DISPENSATION_PUBLIC_TOPIC:-g4.dispensation.public.completed}
       PHARMACY_DEMO_INS: ${PHARMACY_DEMO_INS:-INS-MA-2026-77120345}
@@ -30,12 +30,14 @@ services:
       PHARMACY_TERRITORY_PROVIDER: ${PHARMACY_TERRITORY_PROVIDER:-registry}
       SPRING_APPLICATION_JSON: ${SPRING_APPLICATION_JSON:-}
       EUREKA_CLIENT_ENABLED: "${EUREKA_CLIENT_ENABLED:-true}"
-      EUREKA_URL: ${EUREKA_URL:-http://host.docker.internal:8761/eureka/}
-      EUREKA_INSTANCE_HOSTNAME: ${EUREKA_INSTANCE_HOSTNAME:-host.docker.internal}
-      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "${EUREKA_INSTANCE_PREFER_IP_ADDRESS:-false}"
+      EUREKA_URL: http://service-registry:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: ms-pharmacy-sentinel
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
     depends_on:
       pharmacy-db:
         condition: service_healthy
+    networks:
+      - smart-health-net
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -55,6 +57,8 @@ services:
     container_name: ms-pharmacy-sentinel-web
     depends_on:
       - pharmacy-api
+    networks:
+      - smart-health-net
     ports:
       - "${PHARMACY_WEB_PORT:-5173}:80"
     restart: unless-stopped
@@ -72,6 +76,13 @@ services:
       retries: 10
     volumes:
       - pharmacy-data:/var/lib/postgresql/data
+    networks:
+      - smart-health-net
 
 volumes:
   pharmacy-data:
+
+networks:
+  smart-health-net:
+    external: true
+    name: smart-health-net

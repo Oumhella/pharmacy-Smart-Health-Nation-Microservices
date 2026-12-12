@@ -4,8 +4,8 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   server: {
-    // 5174 is the redirect URI registered with G1: fail if it is taken rather than move to another port.
-    port: 5174,
+    // 5176 is the MDP redirect URI registered with G1: fail if it is taken rather than move to another port.
+    port: 5176,
     strictPort: true,
     proxy: {
       '/fhir': 'http://localhost:8012',
@@ -13,7 +13,7 @@ export default defineConfig({
     },
   },
   preview: {
-    port: 5174,
+    port: 5176,
     strictPort: true,
   },
   test: {

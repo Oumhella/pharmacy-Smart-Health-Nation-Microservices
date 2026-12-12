@@ -29,7 +29,7 @@ function safeUrl(value: string | undefined, fallback: string): string | null {
   }
 }
 
-const PHARMACY_SENTINEL = safeUrl(env.VITE_PHARMACY_SENTINEL_URL, "http://172.16.1.222:5173/");
+const PHARMACY_SENTINEL = safeUrl(env.VITE_PHARMACY_SENTINEL_URL, "http://localhost:5173/");
 const SUPERVISION = safeUrl(env.VITE_SUPERVISION_URL, "http://172.16.1.223:5175/");
 const MACERT_SOC = safeUrl(env.VITE_MACERT_SOC_URL, "http://172.16.1.224:5176/");
 const MDP_PORTAL = safeUrl(env.VITE_MDP_PORTAL_URL, "http://172.16.1.224:5174/");

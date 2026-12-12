@@ -3,6 +3,7 @@ package com.g4.msmdpclinique.dev;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.g4.msmdpclinique.entity.Consultation;
 import com.g4.msmdpclinique.entity.Patient;
 import com.g4.msmdpclinique.repository.ConsultationRepository;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.regex.Pattern;
 
 /**
@@ -51,6 +53,7 @@ public class SeedRunner implements ApplicationRunner {
         seedPatient("seed/class-alami-patient.json");
         seedPatient("seed/class-tazi-patient.json");
         seedPatient("seed/class-mansouri-patient.json");
+        seedPatients("seed/g2-patients.json");
         Consultation consultation = read("seed/salma-consultation.json", Consultation.class);
         if (!consultations.existsById(consultation.id())) {
             consultations.insert(consultation);
@@ -63,6 +66,16 @@ public class SeedRunner implements ApplicationRunner {
         if (patients.findByIns(patient.ins()).isEmpty() && !patients.existsById(patient.id())) {
             patients.insert(patient);
             log.info("Seeded patient {}", patient.id());
+        }
+    }
+
+    private void seedPatients(String resource) throws IOException {
+        String raw = new ClassPathResource(resource).getContentAsString(StandardCharsets.UTF_8);
+        for (Patient patient : json.readValue(raw, new TypeReference<List<Patient>>() {})) {
+            if (patients.findByIns(patient.ins()).isEmpty() && !patients.existsById(patient.id())) {
+                patients.insert(patient);
+                log.info("Seeded patient {}", patient.id());
+            }
         }
     }
 

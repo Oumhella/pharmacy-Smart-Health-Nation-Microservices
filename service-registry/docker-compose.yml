@@ -17,8 +17,15 @@ services:
     ports:
       # Same port inside and outside: the URL other hosts use is http://<this host>:8761/eureka/
       - "8761:8761"
+    networks:
+      - smart-health-net
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
+
+networks:
+  smart-health-net:
+    external: true
+    name: smart-health-net

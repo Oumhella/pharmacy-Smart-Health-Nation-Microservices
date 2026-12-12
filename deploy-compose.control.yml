@@ -37,6 +37,8 @@ services:
         required: false
     ports:
       - "8761:8761"
+    networks:
+      - smart-health-net
     logging: *logging
 
   # ------------------------------------------------------------------ 172.16.1.242
@@ -57,6 +59,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    networks:
+      - smart-health-net
     logging: *logging
 
   api-gateway:
@@ -74,9 +78,12 @@ services:
     environment:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
+      EUREKA_URL: http://service-registry:8761/eureka/
     ports:
       # Same port inside and outside: Eureka advertises EUREKA_INSTANCE_IP_ADDRESS:8080.
       - "8080:8080"
+    networks:
+      - smart-health-net
     logging: *logging
 
   # ------------------------------------------------------------------ 172.16.1.243
@@ -98,6 +105,8 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+    networks:
+      - smart-health-net
     logging: *logging
 
   ms-identite-ins:
@@ -114,12 +123,22 @@ services:
         required: false
     environment:
       DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-identity_db}?preserveInstants=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
-      JWT_KEYSTORE_PATH: file:/run/secrets/identity-signing.p12
+      # Local dev: generate an ephemeral signing key instead of opening the unavailable keystore.
+      JWT_KEYSTORE_PATH: ""
+      JWT_KEYSTORE_PASSWORD: ""
+      EUREKA_URL: http://service-registry:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: ms-identite-ins
+      G1_PORTAL_REDIRECT_URIS: http://localhost:5174/auth/callback,http://localhost:5175/auth/callback
+      G1_PORTAL_POST_LOGOUT_REDIRECT_URIS: http://localhost:5174/
+      MDP_PORTAL_REDIRECT_URIS: http://localhost:5176/auth/callback
+      MDP_PORTAL_POST_LOGOUT_REDIRECT_URIS: http://localhost:5176/
     volumes:
       - ./ms-identite-ins/secrets/identity-signing.p12:/run/secrets/identity-signing.p12:ro
     ports:
       # Same port inside and outside: Eureka advertises EUREKA_INSTANCE_IP_ADDRESS:8001.
       - "8001:8001"
+    networks:
+      - smart-health-net
     logging: *logging
 
   # ------------------------------------------------------------------ 172.16.1.244
@@ -134,7 +153,7 @@ services:
       KAFKA_NODE_ID: "1"
       KAFKA_PROCESS_ROLES: "broker,controller"
       KAFKA_LISTENERS: "PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093"
-      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://${KAFKA_ADVERTISED_HOST:-172.16.1.244}:9092"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092"
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT"
       KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
       KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
@@ -159,8 +178,15 @@ services:
       timeout: 10s
       retries: 12
       start_period: 20s
+    networks:
+      - smart-health-net
     logging: *logging
 
 volumes:
   identity-mysql-data:
   kafka-broker-data:
+
+networks:
+  smart-health-net:
+    external: true
+    name: smart-health-net

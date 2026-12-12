@@ -27,6 +27,22 @@ Les schémas doivent déjà exister : démarrez les bases Docker Compose, laisse
 .\seed\seed.ps1
 ```
 
+### Scénario complet G2 : citoyens, pharmaciens et pharmacies
+
+Après le démarrage des conteneurs `ms-identite-ins`, `ms-identite-ins-mysql`,
+`ms-pharmacy-sentinel` et `ms-pharmacy-sentinel-pharmacy-db-1`, exécutez :
+
+```powershell
+.\seed\seed-g2-demo.ps1
+```
+
+Ce scénario est idempotent et ne supprime aucun volume. Il crée les comptes
+ordinaires avec connexion CIN + OTP, dont plusieurs comptes cumulant les rôles
+`PATIENT` et `PHARMACIEN`, un compte `ADMIN_PHARMACIE`, les identités MPI
+associées, quatre pharmacies, cinq médicaments, les stocks, une rupture et deux
+demandes d'intégration. Le `SUPER_ADMIN` reste le compte de développement
+créé depuis `SUPER_ADMIN_EMAIL` et `SUPER_ADMIN_PASSWORD`.
+
 ### Charger une seule base
 
 ```powershell

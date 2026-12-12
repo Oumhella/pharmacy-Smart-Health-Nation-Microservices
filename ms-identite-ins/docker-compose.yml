@@ -24,6 +24,8 @@ services:
       - "127.0.0.1:${MYSQL_HOST_PORT:-3306}:3306"
     volumes:
       - identity-mysql-data:/var/lib/mysql
+    networks:
+      - smart-health-net
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 10s
@@ -48,12 +50,22 @@ services:
       DB_USERNAME: ${DB_USERNAME:-identity}
       DB_PASSWORD: ${DB_PASSWORD:-identity}
       # RSA signing key (PKCS12), mounted read-only below; password and kid come from .env.
-      JWT_KEYSTORE_PATH: file:/run/secrets/identity-signing.p12
+      # Local dev: generate an ephemeral signing key instead of opening the unavailable keystore.
+      JWT_KEYSTORE_PATH: ""
+      JWT_KEYSTORE_PASSWORD: ""
+      EUREKA_URL: http://service-registry:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: ms-identite-ins
+      G1_PORTAL_REDIRECT_URIS: http://localhost:5174/auth/callback,http://localhost:5175/auth/callback
+      G1_PORTAL_POST_LOGOUT_REDIRECT_URIS: http://localhost:5174/
+      MDP_PORTAL_REDIRECT_URIS: http://localhost:5176/auth/callback
+      MDP_PORTAL_POST_LOGOUT_REDIRECT_URIS: http://localhost:5176/
     volumes:
       - ./secrets/identity-signing.p12:/run/secrets/identity-signing.p12:ro
     ports:
       # Same port inside and outside: Eureka advertises EUREKA_INSTANCE_IP_ADDRESS:8001.
       - "8001:8001"
+    networks:
+      - smart-health-net
     logging:
       driver: json-file
       options:
@@ -62,3 +74,8 @@ services:
 
 volumes:
   identity-mysql-data:
+
+networks:
+  smart-health-net:
+    external: true
+    name: smart-health-net
