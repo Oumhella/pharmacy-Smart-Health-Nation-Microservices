@@ -21,7 +21,6 @@ que les tests n'aient pas besoin d'une base.
 from __future__ import annotations
 
 import hashlib
-import math
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -112,6 +111,13 @@ def id_deterministe(*parties) -> int:
     return int.from_bytes(condensat[:8], "big") & ((1 << 63) - 1)
 
 
+def _id_reference(reference):
+    """Identifiant d'une référence FHIR ``Type/id`` (ou ``None``)."""
+    if not isinstance(reference, str) or not reference:
+        return None
+    return reference.rstrip("/").split("/")[-1] or None
+
+
 def _source_value(coding) -> str:
     """``système|code`` d'un coding (jamais de texte libre)."""
     systeme = coding.get("system") or ""
@@ -148,13 +154,15 @@ def _coder(codings, systemes, concept_fn):
     return 0, _source_value(ordonnes[0])
 
 
-def _etablissement_de_reference(reference, bundle_lu):
+def _etablissement_de_reference(reference, index):
     """Identifiant d'établissement derrière une référence d'Organization."""
-    organisation = bundle_lu.resoudre(reference)
-    if (isinstance(organisation, dict)
-            and organisation.get("resourceType") == "Organization"):
-        return organisation.get("etablissement_id") or bundle_lu.id_reference(reference)
-    return bundle_lu.id_reference(reference)
+    identifiant = _id_reference(reference)
+    if identifiant is None:
+        return None
+    organisation = index.get(identifiant)
+    if isinstance(organisation, dict) and organisation.get("resourceType") == "Organization":
+        return organisation.get("etablissement_id") or identifiant
+    return identifiant
 
 
 def _concept_visit(classe):
@@ -201,16 +209,6 @@ def _duree_jours(objet):
     return valeur
 
 
-def _quantite_prescrite(objet):
-    """Quantité strictement positive et finie, conformément au contrat DPI."""
-    valeur = objet.get("value") if isinstance(objet, dict) else None
-    if isinstance(valeur, bool) or not isinstance(valeur, (int, float)):
-        return None
-    if valeur <= 0 or (isinstance(valeur, float) and not math.isfinite(valeur)):
-        return None
-    return valeur
-
-
 def _ajouter_jours(debut, jours):
     """``debut`` + ``jours`` (ISO 8601), ou None si début/durée inconnus."""
     if debut is None or jours is None:
@@ -243,24 +241,15 @@ def _analyser_tension(valeur):
     return systolique, diastolique, unite
 
 
-def _texte_source_mesure(valeur):
-    """Conserve à l'identique une chaîne non vide stockable en TEXT PostgreSQL."""
-    if not isinstance(valeur, str) or not valeur.strip() or "\x00" in valeur:
-        return None
-    try:
-        valeur.encode("utf-8")
-    except UnicodeEncodeError:
-        return None
-    return valeur
-
-
 def _lignes_mesure(observation, id_fhir, person_id, visit_occurrence_id, concept_fn):
     """Une ou deux lignes ``measurement`` pour une Observation."""
     codings = observation.get("code_codings") or []
     date_mesure = observation.get("effective_datetime")
     code_loinc = _code_loinc(codings)
-    valeur_source = _texte_source_mesure(observation.get("value_string"))
-    tension = _analyser_tension(valeur_source) if code_loinc == LOINC_TENSION else None
+    value_string = observation.get("value_string")
+    tension = (_analyser_tension(value_string)
+               if code_loinc == LOINC_TENSION and isinstance(value_string, str)
+               else None)
 
     if tension is not None:
         systolique, diastolique, unite = tension
@@ -269,7 +258,6 @@ def _lignes_mesure(observation, id_fhir, person_id, visit_occurrence_id, concept
             "visit_occurrence_id": visit_occurrence_id,
             "measurement_datetime": date_mesure,
             "unit_source_value": unite,
-            "value_source_value": valeur_source,
         }
         return [
             {
@@ -304,7 +292,6 @@ def _lignes_mesure(observation, id_fhir, person_id, visit_occurrence_id, concept
             "value_as_number": valeur,
             "unit_source_value": unite,
             "measurement_source_value": source,
-            "value_source_value": valeur_source,
         }
     ]
 
@@ -381,7 +368,7 @@ def convertir(bundle_lu, routage, concept_fn=None, aujourd_hui=None) -> Resultat
                 "visit_end_datetime": encounter.get("period_end"),
                 "visit_source_value": id_fhir,
                 "care_site_source_value": _etablissement_de_reference(
-                    encounter.get("service_provider_ref"), bundle_lu),
+                    encounter.get("service_provider_ref"), index),
             })
 
     # 2. Organization routée -> care_site.
@@ -401,7 +388,7 @@ def convertir(bundle_lu, routage, concept_fn=None, aujourd_hui=None) -> Resultat
         if type_ressource != "Condition":
             continue
         condition = index.get(id_fhir) or {}
-        id_encounter = bundle_lu.id_reference(condition.get("encounter_ref"))
+        id_encounter = _id_reference(condition.get("encounter_ref"))
         if id_encounter and id_encounter in encounters_ecartes:
             incrementer("encounter_parent_ecarte")
             continue
@@ -429,7 +416,7 @@ def convertir(bundle_lu, routage, concept_fn=None, aujourd_hui=None) -> Resultat
         if type_ressource != "Observation":
             continue
         observation = index.get(id_fhir) or {}
-        id_encounter = bundle_lu.id_reference(observation.get("encounter_ref"))
+        id_encounter = _id_reference(observation.get("encounter_ref"))
         if id_encounter and id_encounter in encounters_ecartes:
             incrementer("encounter_parent_ecarte")
             continue
@@ -443,7 +430,7 @@ def convertir(bundle_lu, routage, concept_fn=None, aujourd_hui=None) -> Resultat
         if type_ressource != "Procedure":
             continue
         procedure = index.get(id_fhir) or {}
-        id_encounter = bundle_lu.id_reference(procedure.get("encounter_ref"))
+        id_encounter = _id_reference(procedure.get("encounter_ref"))
         if id_encounter and id_encounter in encounters_ecartes:
             incrementer("encounter_parent_ecarte")
             continue
@@ -464,7 +451,7 @@ def convertir(bundle_lu, routage, concept_fn=None, aujourd_hui=None) -> Resultat
     for (type_ressource, id_fhir), cibles in routage.par_ressource.items():
         if type_ressource == "MedicationRequest":
             demande = index.get(id_fhir) or {}
-            id_encounter = bundle_lu.id_reference(demande.get("encounter_ref"))
+            id_encounter = _id_reference(demande.get("encounter_ref"))
             if id_encounter and id_encounter in encounters_ecartes:
                 incrementer("encounter_parent_ecarte")
                 continue
@@ -481,7 +468,6 @@ def convertir(bundle_lu, routage, concept_fn=None, aujourd_hui=None) -> Resultat
                 "drug_exposure_end_datetime": _ajouter_jours(debut, jours),
                 "drug_type_concept_id": DRUG_TYPE_PRESCRIT,
                 "drug_source_value": source,
-                "quantity": _quantite_prescrite(demande.get("prescribed_quantity")),
                 "days_supply": jours,
             }
             for region in cibles:
@@ -492,7 +478,7 @@ def convertir(bundle_lu, routage, concept_fn=None, aujourd_hui=None) -> Resultat
             codings = delivrance.get("medication_codings") or []
             if not codings:  # repli : médicament de la prescription liée
                 for reference in delivrance.get("authorizing_prescription_refs") or []:
-                    demande = bundle_lu.resoudre(reference)
+                    demande = index.get(_id_reference(reference))
                     if isinstance(demande, dict) and demande.get("medication_codings"):
                         codings = demande["medication_codings"]
                         break

@@ -128,22 +128,10 @@ def region_etablissement(etab_id, csv_etab=None, csv_villes=None):
 # --- Routage -------------------------------------------------------------------
 
 def _id_de_reference(reference):
-    """
-    Renvoie l'identifiant d'une référence FHIR, ou ``None``.
-
-    Accepte la forme relative ``Type/id``, l'URL absolue ``…/Type/id`` et la
-    forme absolue ``urn:uuid:<id>`` (utilisée comme ``fullUrl`` dans un Bundle).
-    """
+    """Renvoie l'identifiant d'une référence FHIR ``Type/id`` ou ``None``."""
     if not isinstance(reference, str) or not reference:
         return None
-    reference = reference.split("#", 1)[0].split("?", 1)[0].rstrip("/")
-    if not reference:
-        return None
-    if "/" in reference:
-        return reference.rsplit("/", 1)[-1] or None
-    if reference.startswith("urn:"):
-        return reference.rsplit(":", 1)[-1] or None
-    return reference
+    return reference.rstrip("/").split("/")[-1] or None
 
 
 def router_ressources(bundle_lu, csv_etab=None, csv_villes=None) -> ResultatRoutage:
@@ -154,6 +142,7 @@ def router_ressources(bundle_lu, csv_etab=None, csv_villes=None) -> ResultatRout
     Ne lève jamais d'exception : une ressource non routable devient une anomalie.
     """
     ressources = bundle_lu.ressources
+    index = bundle_lu.index
     anomalies: list[Anomalie] = []
     affectations: dict[tuple[str, str | None], tuple[str, ...]] = {}
 
@@ -161,7 +150,7 @@ def router_ressources(bundle_lu, csv_etab=None, csv_villes=None) -> ResultatRout
         identifiant = _id_de_reference(reference)
         if identifiant is None:
             return None
-        organisation = bundle_lu.resoudre(reference)
+        organisation = index.get(identifiant)
         etablissement = identifiant
         if (isinstance(organisation, dict)
                 and organisation.get("resourceType") == "Organization"):
@@ -198,7 +187,7 @@ def router_ressources(bundle_lu, csv_etab=None, csv_villes=None) -> ResultatRout
             )
 
     def regions_de_encounter(reference):
-        identifiant = bundle_lu.id_reference(reference)
+        identifiant = _id_de_reference(reference)
         if identifiant is None:
             return None
         return regions_par_encounter.get(identifiant)
@@ -250,7 +239,7 @@ def router_ressources(bundle_lu, csv_etab=None, csv_villes=None) -> ResultatRout
         identifiant = dispense.get("id")
         regions = None
         for reference in dispense.get("authorizing_prescription_refs") or []:
-            pres_id = bundle_lu.id_reference(reference)
+            pres_id = _id_de_reference(reference)
             if pres_id and ("MedicationRequest", pres_id) in affectations:
                 regions = affectations[("MedicationRequest", pres_id)]
                 break

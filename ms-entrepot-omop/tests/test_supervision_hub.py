@@ -28,10 +28,7 @@ from app.security.jwt_auth import verify_jwt
 from app.services.collecte import valider_enveloppe
 
 _CLAIMS_OK = {"sub": "super-admin-1", "roles": ["SUPER_ADMIN"]}
-_ROUTE = "/api/v1/entrepot/supervision/hub"
-# Chemin journalisé par le routeur (``hub._ROUTE``), inchangé : les routeurs ne
-# sont pas modifiés par l'ajout du préfixe /api/v1/entrepot dans app/main.py.
-_ROUTE_JOURNAL = "/supervision/hub"
+_ROUTE = "/supervision/hub"
 
 _SIX_CODES = {
     hub.CODE_INGESTION_PAR_JOUR,
@@ -240,7 +237,7 @@ def fake_state(monkeypatch) -> dict:
 def _app_hub(claims: dict | None = _CLAIMS_OK) -> FastAPI:
     """Application de test n'incluant QUE le routeur Hub (main.py non modifié)."""
     application = FastAPI()
-    application.include_router(hub.router, prefix="/api/v1/entrepot")
+    application.include_router(hub.router)
     if claims is not None:
         application.dependency_overrides[verify_jwt] = lambda: dict(claims)
     return application
@@ -476,8 +473,8 @@ def test_journaliser_appel_avec_bons_arguments(fake_state):
 
     appels = fake_state["journal_supervision"]
     assert len(appels) == 2
-    assert appels[0] == {"client_sub": "super-admin-1", "route": _ROUTE_JOURNAL, "source": None}
-    assert appels[1] == {"client_sub": "super-admin-1", "route": _ROUTE_JOURNAL, "source": "region_rabat"}
+    assert appels[0] == {"client_sub": "super-admin-1", "route": _ROUTE, "source": None}
+    assert appels[1] == {"client_sub": "super-admin-1", "route": _ROUTE, "source": "region_rabat"}
 
 
 def test_echec_journalisation_ne_casse_pas_la_reponse(fake_state):

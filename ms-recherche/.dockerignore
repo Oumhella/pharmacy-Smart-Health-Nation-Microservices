@@ -2,7 +2,4 @@ target/
 .mvn/wrapper/maven-wrapper.jar
 *.iml
 .idea/
-# Le frontend est buildé dans l'image, on n'exclut que les artefacts locaux.
-recherche-ui/node_modules
-recherche-ui/dist
-recherche-ui/.vite
+recherche-ui/

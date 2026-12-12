@@ -12,9 +12,14 @@ import java.util.List;
 public record StatistiquesCohorteResponse(
         Long projetId,
         PerimetreRecherche perimetre,
-        long total,
+        Long total,
         List<Effectif> parRegion,
         List<Effectif> parSexe,
         List<Effectif> parTrancheAge,
         Instant calculeLe) {
+    public StatistiquesCohorteResponse(Long projetId, PerimetreRecherche perimetre, long total,
+                                       List<Effectif> parRegion, List<Effectif> parSexe,
+                                       List<Effectif> parTrancheAge, Instant calculeLe) {
+        this(projetId, perimetre, Long.valueOf(total), parRegion, parSexe, parTrancheAge, calculeLe);
+    }
 }

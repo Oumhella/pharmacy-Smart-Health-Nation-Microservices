@@ -20,7 +20,6 @@ import java.util.Locale;
 public class PlatformJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
 
     public static final String ROLES_CLAIM = "roles";
-    public static final String UID_CLAIM = "uid";
     private static final String ROLE_PREFIX = "ROLE_";
 
     private final JwtGrantedAuthoritiesConverter scopes = new JwtGrantedAuthoritiesConverter();
@@ -40,11 +39,7 @@ public class PlatformJwtAuthenticationConverter implements Converter<Jwt, Abstra
                 }
             }
         }
-        String principal = jwt.getClaimAsString(UID_CLAIM);
-        if (principal == null || principal.isBlank()) {
-            principal = jwt.getSubject();
-        }
-        return new JwtAuthenticationToken(jwt, authorities, principal);
+        return new JwtAuthenticationToken(jwt, authorities, jwt.getSubject());
     }
 
     private static boolean isKnown(String name) {

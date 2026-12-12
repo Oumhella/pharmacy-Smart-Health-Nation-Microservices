@@ -2,7 +2,6 @@ import { useState, type FormEvent } from "react";
 import { ApiError, MODE_DEMO } from "../../api/client";
 import { extraireCsv, extraireJson, type ExtractionResult } from "../../api/cohortes";
 import { LIBELLES_DOMAINE, type Domaine } from "../../types/perimetre";
-import AvertissementDonnees from "../../components/ui/AvertissementDonnees";
 
 const DOMAINES: Domaine[] = ["PERSON", "VISIT", "CONDITION", "MEASUREMENT", "DRUG"];
 
@@ -167,13 +166,10 @@ export default function ExtractionPage() {
         </div>
       )}
       {state === "downloaded" && (
-        <>
-          <div className="p3-feedback" role="status">
-            <strong>Téléchargement terminé</strong>
-            <p>{message}</p>
-          </div>
-          <AvertissementDonnees contexte="extraction" />
-        </>
+        <div className="p3-feedback" role="status">
+          <strong>Téléchargement terminé</strong>
+          <p>{message}</p>
+        </div>
       )}
 
       {state === "ready" && result && (
@@ -184,7 +180,7 @@ export default function ExtractionPage() {
               <h3>Extraction · {LIBELLES_DOMAINE[result.domaine]}</h3>
             </div>
             <div className="p3-result-count">
-              <span>Lignes extraites</span>
+              <span>Effectif extrait</span>
               <strong>{nombre(result.nbLignes)}</strong>
             </div>
           </div>
@@ -196,7 +192,6 @@ export default function ExtractionPage() {
             }).format(new Date(result.dateExtraction))}
             {result.tronquee && ` · Limite de ${result.limiteLignes} lignes atteinte`}
           </p>
-          <AvertissementDonnees contexte="extraction" />
           {result.lignes.length === 0 ? (
             <p className="p3-empty">Aucune donnée ne correspond au périmètre autorisé.</p>
           ) : (

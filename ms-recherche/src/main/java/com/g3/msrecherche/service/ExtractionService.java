@@ -15,7 +15,6 @@ import com.g3.msrecherche.requete.RequeteOmop;
 import com.g3.msrecherche.requete.RequeteOmopBuilder;
 import org.springframework.stereotype.Service;
 
-import java.sql.Date;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -113,13 +112,11 @@ public class ExtractionService {
         return historique;
     }
 
-    /** Dates en LocalDate (« 2024-03-01 » en JSON), région en nom d'enum, ordre des colonnes conservé. */
+    /** Dates en Instant (ISO-8601 en JSON), région en nom d'enum, ordre des colonnes conservé. */
     private static Map<String, Object> normaliser(Map<String, Object> brute) {
         Map<String, Object> ligne = new LinkedHashMap<>();
         brute.forEach((colonne, valeur) -> {
-            if (valeur instanceof Date date) {
-                valeur = date.toLocalDate();
-            } else if (valeur instanceof Timestamp timestamp) {
+            if (valeur instanceof Timestamp timestamp) {
                 valeur = timestamp.toInstant();
             } else if ("region".equals(colonne) && valeur instanceof String code) {
                 valeur = regionDepuisCode(code);

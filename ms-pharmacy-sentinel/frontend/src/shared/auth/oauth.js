@@ -8,9 +8,6 @@ const verifierKey = 'pharmacy-oauth-verifier';
 const stateKey = 'pharmacy-oauth-state';
 const returnToKey = 'pharmacy-oauth-return-to';
 const refreshTokenKey = 'pharmacy-oauth-refresh-token';
-const accessTokenKey = 'token';
-const idTokenKey = 'pharmacy-id-token';
-const autoLoginAttemptKey = 'pharmacy-auto-login-attempted';
 let callbackExchange;
 let refreshExchange;
 
@@ -21,12 +18,9 @@ function authError(message, status = 401) {
 }
 
 function clearExpiredSession() {
-  sessionStorage.removeItem(accessTokenKey);
-  sessionStorage.removeItem(idTokenKey);
+  localStorage.removeItem('token');
+  localStorage.removeItem('pharmacy-id-token');
   sessionStorage.removeItem(refreshTokenKey);
-  // Remove credentials left by older builds.
-  localStorage.removeItem(accessTokenKey);
-  localStorage.removeItem(idTokenKey);
 }
 
 function base64Url(bytes) {
@@ -90,13 +84,12 @@ async function exchangeAuthorizationCode() {
     throw new Error(result.error_description || result.message || 'Échange du code contre le jeton impossible.');
   }
 
-  sessionStorage.setItem(accessTokenKey, result.access_token);
-  if (result.id_token) sessionStorage.setItem(idTokenKey, result.id_token);
-  else sessionStorage.removeItem(idTokenKey);
+  localStorage.setItem('token', result.access_token);
+  if (result.id_token) localStorage.setItem('pharmacy-id-token', result.id_token);
+  else localStorage.removeItem('pharmacy-id-token');
   if (result.refresh_token) sessionStorage.setItem(refreshTokenKey, result.refresh_token);
   else sessionStorage.removeItem(refreshTokenKey);
   sessionStorage.removeItem('pharmacy-dev-token');
-  sessionStorage.removeItem(autoLoginAttemptKey);
   let returnTo = sessionStorage.getItem(returnToKey) || '/';
   if (returnTo === '/') {
     const roles = getTokenClaims(result.access_token).roles || [];
@@ -112,7 +105,7 @@ async function exchangeAuthorizationCode() {
 
 /** Refreshes an expiring public-client session. G1 rotates refresh tokens, so callers share one request. */
 export async function refreshAccessToken(expectedAccessToken) {
-  const currentToken = sessionStorage.getItem(accessTokenKey);
+  const currentToken = localStorage.getItem('token');
   if (expectedAccessToken && currentToken && expectedAccessToken !== currentToken) return currentToken;
   if (refreshExchange) return refreshExchange;
 
@@ -149,9 +142,9 @@ export async function refreshAccessToken(expectedAccessToken) {
       throw authError('G1 a retourné une réponse de renouvellement incomplète. Reconnectez-vous.');
     }
 
-    sessionStorage.setItem(accessTokenKey, result.access_token);
+    localStorage.setItem('token', result.access_token);
     sessionStorage.setItem(refreshTokenKey, result.refresh_token);
-    if (result.id_token) sessionStorage.setItem(idTokenKey, result.id_token);
+    if (result.id_token) localStorage.setItem('pharmacy-id-token', result.id_token);
     return result.access_token;
   })();
 
@@ -197,7 +190,7 @@ export async function authenticatedFetch(url, options = {}, fallbackToken) {
 }
 
 export async function logoutFromG1() {
-  const idToken = sessionStorage.getItem(idTokenKey);
+  const idToken = localStorage.getItem('pharmacy-id-token');
   const refreshToken = sessionStorage.getItem(refreshTokenKey);
 
   // Revoke the browser's refresh token first; logout must still continue if revocation fails.
@@ -217,12 +210,10 @@ export async function logoutFromG1() {
     }
   }
 
-  sessionStorage.removeItem(accessTokenKey);
-  sessionStorage.removeItem(idTokenKey);
+  localStorage.removeItem('token');
+  localStorage.removeItem('pharmacy-id-token');
   sessionStorage.removeItem(refreshTokenKey);
   sessionStorage.removeItem('pharmacy-dev-token');
-  localStorage.removeItem(accessTokenKey);
-  localStorage.removeItem(idTokenKey);
 
   if (!idToken) {
     window.location.assign('/');

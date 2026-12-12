@@ -37,29 +37,16 @@ class RegistreServiceTest {
             new UsernamePasswordAuthenticationToken("chercheur-1", "n/a",
                     List.of(new SimpleGrantedAuthority("ROLE_CHERCHEUR")));
 
-    private static Map<String, Object> total(long effectif) {
-        Map<String, Object> ligne = new java.util.HashMap<>();
-        ligne.put("region", null);
-        ligne.put("effectif", effectif);
-        ligne.put("g_region", 1);
-        return ligne;
-    }
-
-    private static Map<String, Object> region(String region, long effectif) {
-        return Map.of("region", region, "effectif", effectif, "g_region", 0);
-    }
-
     private RegistreService service() {
-        return new RegistreService(entrepot, auditService);
+        return new RegistreService(entrepot, auditService, new ConfidentialityPolicy(10));
     }
 
     @Test
     void rechercheUnCodeSnomedEtRenvoieLesEffectifsAgreges() {
         when(entrepot.lignes(contains("condition_source_value = :pathology"), any()))
                 .thenReturn(List.of(
-                        total(28L),
-                        region("fes", 13L),
-                        region("rabat", 15L)));
+                        Map.of("region", "fes", "effectif", 13L),
+                        Map.of("region", "rabat", "effectif", 15L)));
 
         RegistryResponse response = service().consulterRegistre(CODE, authentication);
 
@@ -75,31 +62,15 @@ class RegistreServiceTest {
     }
 
     @Test
-    void leTotalCompteLesPatientsDistinctsSansAdditionnerLesRegions() {
-        // 2 patients diabétiques, dont 1 suivi à Fès et à Rabat : total 2, pas 3
-        when(entrepot.lignes(contains("GROUPING SETS ((), (region))"), any()))
-                .thenReturn(List.of(
-                        total(2L),
-                        region("fes", 1L),
-                        region("rabat", 2L)));
-
-        RegistryResponse response = service().consulterRegistre(CODE, authentication);
-
-        assertThat(response.indicators()).extracting("value").containsExactly(2L, 1L, 2L);
-        verify(entrepot).lignes(contains("count(DISTINCT person_id)"), any());
-    }
-
-    @Test
-    void petitsEffectifsNonMasquesDansLeRegistre() {
+    void masqueLesEffectifsSousLeSeuilDansLeRegistre() {
         when(entrepot.lignes(contains("condition_source_value = :pathology"), any()))
                 .thenReturn(List.of(
-                        total(8L),
-                        region("fes", 3L),
-                        region("rabat", 5L)));
+                        Map.of("region", "fes", "effectif", 3L),
+                        Map.of("region", "rabat", "effectif", 5L)));
 
         RegistryResponse response = service().consulterRegistre(CODE, authentication);
 
-        assertThat(response.indicators()).extracting("value").containsExactly(8L, 3L, 5L);
+        assertThat(response.indicators()).extracting("value").containsExactly(null, null, null);
     }
 
     @Test
@@ -111,8 +82,7 @@ class RegistreServiceTest {
 
     @Test
     void retourneUneErreurSiLeCodeEstAbsentDuRegistre() {
-        // GROUPING SETS renvoie toujours la ligne du total, à 0 si aucun patient
-        when(entrepot.lignes(contains("condition_source_value = :pathology"), any())).thenReturn(List.of(total(0L)));
+        when(entrepot.lignes(contains("condition_source_value = :pathology"), any())).thenReturn(List.of());
 
         assertThatThrownBy(() -> service().consulterRegistre(CODE, authentication))
                 .isInstanceOf(com.g3.msrecherche.exception.ResourceNotFoundException.class);
