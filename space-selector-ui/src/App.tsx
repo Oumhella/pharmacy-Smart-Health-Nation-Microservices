@@ -223,11 +223,14 @@ function ouvrirInspecteur(destination: URL) {
   }
   const portail = window.open(destination.href, "_blank");
   if (!portail) return;
-  const recevoir = (event: MessageEvent) => {
+  // The portal asks for the session when it opens, then again before its access token expires (or on
+  // a 401): it never holds a refresh token. Each answer is a valid token, renewed here first if needed.
+  // Only for the window opened above, on its origin, while it is open.
+  const recevoir = async (event: MessageEvent) => {
     if (event.source !== portail || event.origin !== destination.origin || event.data !== "amo:session-demandee") return;
-    const jeton = getToken();
-    if (jeton) portail.postMessage({ type: "amo:session", jeton }, destination.origin);
-    window.removeEventListener("message", recevoir);
+    const jeton = (await getValidAccessToken()) ?? (USE_MOCK_TOKEN ? getToken() : null);
+    if (portail.closed) return;
+    portail.postMessage(jeton ? { type: "amo:session", jeton } : { type: "amo:session-absente" }, destination.origin);
   };
   window.addEventListener("message", recevoir);
   // "Se déconnecter" in that portal tab: log out here (this tab holds the id_token), which ends the
@@ -238,7 +241,12 @@ function ouvrirInspecteur(destination: URL) {
     void logout();
   };
   window.addEventListener("message", deconnexion);
-  window.setTimeout(() => window.removeEventListener("message", recevoir), 15000);
+  const nettoyage = window.setInterval(() => {
+    if (!portail.closed) return;
+    window.removeEventListener("message", recevoir);
+    window.removeEventListener("message", deconnexion);
+    window.clearInterval(nettoyage);
+  }, 30_000);
 }
 
 /**
