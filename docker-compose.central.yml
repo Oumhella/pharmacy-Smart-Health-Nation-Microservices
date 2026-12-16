@@ -1,0 +1,967 @@
+# =============================================================================
+# Smart Health Nation — CENTRALIZED single-machine deployment (G1 + G2 + G4)
+# =============================================================================
+# One compose project, one network. Brings up the control plane (Eureka, API
+# gateway + Redis, identity + MySQL, Kafka) plus every G1, G2 and G4 service and
+# frontend. G3 and G5 are added in a later iteration.
+#
+#   cp .env.central.example .env        # then fill the secrets
+#   docker compose -f docker-compose.central.yml up -d --build
+#
+# Images:
+#   - The 4 G4 BACKENDS are pulled from Docker Hub (${DOCKERHUB_NAMESPACE}/...).
+#     Build & push them first with scripts/push-g4-images.sh.
+#   - Everything else (G1, G2, and the 3 G4 frontends) is built on this host.
+#
+# Wiring rules on one machine:
+#   - Containers talk to each other by compose SERVICE NAME (no host.docker.internal,
+#     no LAN IPs). Eureka clients advertise their service name as hostname so the
+#     gateway resolves lb://SERVICE on this network.
+#   - Browser-facing URLs (token issuer, OIDC redirects, CORS, frontend build args)
+#     use ${PUBLIC_HOST} (default localhost; set to the machine's LAN IP to reach it
+#     from other machines, then rebuild the frontends).
+# =============================================================================
+
+name: shn-central
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Chainguard MinIO fork, pinned by digest (same pin as ms-mdp-clinique / deploy-compose.g4.yml).
+x-minio-image: &minio-image cgr.dev/chainguard/minio@sha256:7cba7a29c46ea160cf4680fec4071732fb46837c2ef403bd322cd8ed8a7c2589
+
+# Shared platform coordinates for G4 services (issuer = public gateway URL as the
+# browser sees it; JWKS and token/discovery fetched container-to-container).
+x-g4-platform: &g4-platform
+  EUREKA_URL: http://service-registry:8761/eureka/
+  EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://service-registry:8761/eureka/
+  EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+  IDENTITY_ISSUER: http://${PUBLIC_HOST:-localhost}:8080
+  IDENTITY_JWK_SET_URI: http://ms-identite-ins:8001/oauth2/jwks
+  IDENTITY_AUDIENCE: platform-api
+  JWT_AUDIENCE: platform-api
+  IDENTITY_TOKEN_URI: http://api-gateway:8080/oauth2/token
+
+services:
+
+  # ============================= CONTROL PLANE ===============================
+
+  service-registry:
+    build: ./service-registry
+    image: smart-health/service-registry:local
+    container_name: service-registry
+    restart: unless-stopped
+    ports:
+      - "8761:8761"
+    networks: [shn-net]
+    logging: *logging
+
+  gateway-redis:
+    image: redis:7-alpine
+    container_name: gateway-redis
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    # $$ escapes Compose interpolation so the shell expands ${REDIS_PASSWORD:+...} (password optional).
+    command: >
+      sh -c 'exec redis-server --save "" --appendonly no
+      $${REDIS_PASSWORD:+--requirepass "$$REDIS_PASSWORD"}'
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli $${REDIS_PASSWORD:+-a \"$$REDIS_PASSWORD\" --no-auth-warning} ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [shn-net]
+    logging: *logging
+
+  api-gateway:
+    build: ./api-gateway
+    image: smart-health/api-gateway:local
+    container_name: api-gateway
+    restart: unless-stopped
+    depends_on:
+      gateway-redis:
+        condition: service_healthy
+      service-registry:
+        condition: service_started
+    environment:
+      EUREKA_URL: http://service-registry:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: api-gateway
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      IDENTITY_ISSUER: http://${PUBLIC_HOST:-localhost}:8080
+      IDENTITY_JWK_SET_URI: http://ms-identite-ins:8001/oauth2/jwks
+      JWT_AUDIENCE: platform-api
+      # All frontend origins, built from the single PUBLIC_HOST knob.
+      CORS_ALLOWED_ORIGINS: "http://${PUBLIC_HOST:-localhost}:5173,http://${PUBLIC_HOST:-localhost}:5174,http://${PUBLIC_HOST:-localhost}:5175,http://${PUBLIC_HOST:-localhost}:5176,http://${PUBLIC_HOST:-localhost}:5178,http://${PUBLIC_HOST:-localhost}:5180,http://${PUBLIC_HOST:-localhost}:5181,http://${PUBLIC_HOST:-localhost}:8090"
+      CORS_ALLOW_CREDENTIALS: "false"
+      # Trust forwarded headers from the local bridge + LAN so login redirects carry THIS gateway host.
+      # Set in .env (regex contains {1,3}, which can't be an inline Compose default).
+      GATEWAY_TRUSTED_PROXIES: ${GATEWAY_TRUSTED_PROXIES}
+      RATE_LIMIT_TRUSTED_PROXIES: "0"
+      REDIS_HOST: gateway-redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    ports:
+      - "8080:8080"
+    networks: [shn-net]
+    logging: *logging
+
+  identity-mysql:
+    image: mysql:8.4
+    container_name: identity-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${IDENTITY_MYSQL_DATABASE:-identity_db}
+      MYSQL_USER: ${IDENTITY_DB_USERNAME:-identity}
+      MYSQL_PASSWORD: ${IDENTITY_DB_PASSWORD:?set IDENTITY_DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${IDENTITY_MYSQL_ROOT_PASSWORD:?set IDENTITY_MYSQL_ROOT_PASSWORD in .env}
+    volumes:
+      - identity-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [shn-net]
+    logging: *logging
+
+  ms-identite-ins:
+    build: ./ms-identite-ins
+    image: smart-health/ms-identite-ins:local
+    container_name: ms-identite-ins
+    restart: unless-stopped
+    depends_on:
+      identity-mysql:
+        condition: service_healthy
+      service-registry:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: ""
+      # Issuer = public gateway URL (the "iss" claim; must match every validator).
+      IDENTITY_ISSUER: http://${PUBLIC_HOST:-localhost}:8080
+      JWT_AUDIENCE: platform-api
+      DB_URL: "jdbc:mysql://identity-mysql:3306/${IDENTITY_MYSQL_DATABASE:-identity_db}?preserveInstants=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
+      DB_USERNAME: ${IDENTITY_DB_USERNAME:-identity}
+      DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?set IDENTITY_DB_PASSWORD in .env}
+      MYSQL_DATABASE: ${IDENTITY_MYSQL_DATABASE:-identity_db}
+      MYSQL_ROOT_PASSWORD: ${IDENTITY_MYSQL_ROOT_PASSWORD:?set IDENTITY_MYSQL_ROOT_PASSWORD in .env}
+      EUREKA_URL: http://service-registry:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: ms-identite-ins
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      # Signing keystore (generate before first start — see RUN-CENTRALIZED.md).
+      JWT_KEYSTORE_PATH: file:/run/secrets/identity-signing.p12
+      JWT_KEYSTORE_PASSWORD: ${JWT_KEYSTORE_PASSWORD:?set JWT_KEYSTORE_PASSWORD in .env}
+      JWT_KEY_ALIAS: ${JWT_KEY_ALIAS:-identity-signing}
+      JWT_KEY_ID: ${JWT_KEY_ID:-identity-2026-12}
+      FORWARD_HEADERS_STRATEGY: native
+      # OAuth2 clients seeded at startup.
+      SEED_CLIENTS: "true"
+      DEV_CLIENT_ID: ${DEV_CLIENT_ID:-platform-dev-client}
+      DEV_CLIENT_SECRET: ${DEV_CLIENT_SECRET:?set DEV_CLIENT_SECRET in .env}
+      DEV_CLIENT_REDIRECT_URI: http://${PUBLIC_HOST:-localhost}:5173/callback
+      DEV_BACKOFFICE_CLIENT_ID: ${DEV_BACKOFFICE_CLIENT_ID:-platform-backoffice}
+      DEV_BACKOFFICE_CLIENT_SECRET: ${DEV_BACKOFFICE_CLIENT_SECRET:?set DEV_BACKOFFICE_CLIENT_SECRET in .env}
+      # Machine clients (client_credentials) — shared test secret (see SHARED-TEST-CREDENTIALS.md).
+      MDP_CLINIQUE_CLIENT_ID: ms-mdp-clinique
+      MDP_CLINIQUE_CLIENT_SECRET: ${SHARED_CLIENT_SECRET:?set SHARED_CLIENT_SECRET in .env}
+      MACERT_SOC_CLIENT_ID: ms-macert-soc
+      MACERT_SOC_CLIENT_SECRET: ${SHARED_CLIENT_SECRET:?set SHARED_CLIENT_SECRET in .env}
+      CERTIFICATION_DM_IA_CLIENT_ID: ms-certification-dm-ia
+      CERTIFICATION_DM_IA_CLIENT_SECRET: ${SHARED_CLIENT_SECRET:?set SHARED_CLIENT_SECRET in .env}
+      PHARMACY_SENTINEL_SERVICE_CLIENT_SECRET: ${SHARED_CLIENT_SECRET:?set SHARED_CLIENT_SECRET in .env}
+      # Frontend login clients (authorization code + PKCE). Redirect URIs rebuilt for one host.
+      G1_PORTAL_CLIENT_ID: g1-portal
+      G1_PORTAL_REDIRECT_URIS: http://${PUBLIC_HOST:-localhost}:5174/auth/callback,http://${PUBLIC_HOST:-localhost}:5173/auth/callback,http://${PUBLIC_HOST:-localhost}:5175/auth/callback
+      G1_PORTAL_POST_LOGOUT_REDIRECT_URIS: http://${PUBLIC_HOST:-localhost}:5174/,http://${PUBLIC_HOST:-localhost}:5173/,http://${PUBLIC_HOST:-localhost}:5175/
+      G1_ADMIN_CLIENT_ID: g1-admin
+      G1_ADMIN_REDIRECT_URIS: http://${PUBLIC_HOST:-localhost}:5178/auth/callback
+      G1_ADMIN_POST_LOGOUT_REDIRECT_URIS: http://${PUBLIC_HOST:-localhost}:5178/
+      SENTINEL_CLIENT_ID: pharmacy-sentinel
+      SENTINEL_REDIRECT_URIS: http://${PUBLIC_HOST:-localhost}:5181/auth/callback
+      SENTINEL_POST_LOGOUT_REDIRECT_URIS: http://${PUBLIC_HOST:-localhost}:5181/
+      MACERT_FRONT_CLIENT_ID: macert-soc
+      MACERT_FRONT_REDIRECT_URIS: http://${PUBLIC_HOST:-localhost}:5176/auth/callback
+      MDP_PORTAL_CLIENT_ID: mdp-portal
+      MDP_PORTAL_REDIRECT_URIS: http://${PUBLIC_HOST:-localhost}:5180/auth/callback
+      MDP_PORTAL_POST_LOGOUT_REDIRECT_URIS: http://${PUBLIC_HOST:-localhost}:5180/
+      # First administrator (created once).
+      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-admin@smart-health.ma}
+      SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:?set SUPER_ADMIN_PASSWORD in .env}
+      # Classroom demo without SMTP: OTP codes go to the service log (docker logs ms-identite-ins).
+      OTP_LOG_CODES: ${OTP_LOG_CODES:-true}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      OTP_MAIL_FROM: ${OTP_MAIL_FROM:-no-reply@smart-health.ma}
+    volumes:
+      - ./ms-identite-ins/secrets/identity-signing.p12:/run/secrets/identity-signing.p12:ro
+    ports:
+      - "8001:8001"
+    networks: [shn-net]
+    logging: *logging
+
+  kafka:
+    image: apache/kafka:4.4.0
+    container_name: kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_LISTENERS: "PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093"
+      # One shared network: advertise the service name so every container reconnects correctly.
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@localhost:9093"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_DEFAULT_REPLICATION_FACTOR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: "/var/lib/kafka/data"
+      KAFKA_MESSAGE_MAX_BYTES: "${KAFKA_MAX_MESSAGE_BYTES:-1048576}"
+      KAFKA_REPLICA_FETCH_MAX_BYTES: "${KAFKA_MAX_MESSAGE_BYTES:-1048576}"
+    volumes:
+      - kafka-broker-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    networks: [shn-net]
+    logging: *logging
+
+  # Creates every topic this subset uses (+ a .dlq each), replication factor 1.
+  kafka-init:
+    image: apache/kafka:4.4.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        topics="fse.validee fraude.alerte paiement.ordonne g1.dispensation.rejetee \
+                g2.dispensation.private.completed g4.dispensation.public.completed \
+                g4.dossier.research-consented g5.discharge.finalized"
+        for t in $$topics; do
+          for name in "$$t" "$$t.dlq"; do
+            /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 \
+              --create --if-not-exists --topic "$$name" --partitions 1 --replication-factor 1
+          done
+        done
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list
+    networks: [shn-net]
+    logging: *logging
+
+  # ================================ GROUP 1 ==================================
+
+  facturation-postgres:
+    image: postgres:16
+    container_name: facturation-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: facturation_amo
+      POSTGRES_USER: facturation
+      POSTGRES_PASSWORD: ${FACTURATION_DB_PASSWORD:?set FACTURATION_DB_PASSWORD in .env}
+    volumes:
+      - facturation-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U facturation -d facturation_amo"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [shn-net]
+    logging: *logging
+
+  ms-facturation-amo:
+    build: ./ms-facturation-amo
+    image: smart-health/ms-facturation-amo:local
+    container_name: ms-facturation-amo
+    restart: unless-stopped
+    depends_on:
+      facturation-postgres:
+        condition: service_healthy
+      service-registry:
+        condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      DB_URL: jdbc:postgresql://facturation-postgres:5432/facturation_amo
+      DB_USERNAME: facturation
+      DB_PASSWORD: ${FACTURATION_DB_PASSWORD:?set FACTURATION_DB_PASSWORD in .env}
+      IDENTITY_ISSUER: http://${PUBLIC_HOST:-localhost}:8080
+      IDENTITY_JWK_SET_URI: http://ms-identite-ins:8001/oauth2/jwks
+      IDENTITY_SERVICE_URL: http://ms-identite-ins:8001
+      JWT_AUDIENCE: platform-api
+      EUREKA_URL: http://service-registry:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: ms-facturation-amo
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      # Dispensation flow (G2 -> G1) enabled.
+      FACTURATION_KAFKA_ENABLED: "true"
+      FACTURATION_DISPENSATION_ENABLED: "true"
+      FACTURATION_DISPENSATION_TOPICS: g2.dispensation.private.completed,g4.dispensation.public.completed
+      FACTURATION_DISPENSATION_GROUP_ID: ms-facturation-amo-dispensation
+      FACTURATION_DISPENSATION_OFFSET_RESET: latest
+      FACTURATION_DISPENSATION_DLT: g1.dispensation.rejetee
+      # Prescription verification against G4: set a machine client G4 authorizes with prescriptions.read.
+      FACTURATION_DISPENSATION_TOKEN_URL: http://api-gateway:8080/oauth2/token
+      FACTURATION_DISPENSATION_CLIENT_ID: ${FACTURATION_DISPENSATION_CLIENT_ID:-}
+      FACTURATION_DISPENSATION_CLIENT_SECRET: ${FACTURATION_DISPENSATION_CLIENT_SECRET:-}
+      FACTURATION_DISPENSATION_DPI_URL: http://api-gateway:8080
+      KAFKA_TOPIC_PAIEMENT_ORDONNE_DLT: paiement.ordonne.dlq
+      KAFKA_TOPIC_PARTITIONS: "1"
+    ports:
+      - "8002:8002"
+    networks: [shn-net]
+    logging: *logging
+
+  fraude-postgres:
+    image: postgres:16
+    container_name: fraude-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: db_ia_fraude
+      POSTGRES_USER: fraude
+      POSTGRES_PASSWORD: ${FRAUDE_POSTGRES_PASSWORD:?set FRAUDE_POSTGRES_PASSWORD in .env}
+    volumes:
+      - fraude-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "fraude", "-d", "db_ia_fraude"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [shn-net]
+    logging: *logging
+
+  fraude-db-init:
+    image: postgres:16
+    depends_on:
+      fraude-postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${FRAUDE_POSTGRES_PASSWORD:?set FRAUDE_POSTGRES_PASSWORD in .env}
+    volumes:
+      - ./ms-ia-fraude/schema_historique.sql:/schema_historique.sql:ro
+    command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-h", "fraude-postgres", "-U", "fraude", "-d", "db_ia_fraude", "-f", "/schema_historique.sql"]
+    networks: [shn-net]
+    logging: *logging
+
+  ms-ia-fraude:
+    build:
+      context: .
+      dockerfile: ms-ia-fraude/Dockerfile
+    image: smart-health/ms-ia-fraude:local
+    container_name: ms-ia-fraude
+    restart: unless-stopped
+    depends_on:
+      fraude-db-init:
+        condition: service_completed_successfully
+      service-registry:
+        condition: service_started
+    environment:
+      FRAUDE_DATABASE_URL: "host=fraude-postgres port=5432 dbname=db_ia_fraude user=fraude"
+      PGPASSWORD: ${FRAUDE_POSTGRES_PASSWORD:?set FRAUDE_POSTGRES_PASSWORD in .env}
+      IDENTITY_ISSUER: http://${PUBLIC_HOST:-localhost}:8080
+      IDENTITY_JWK_SET_URI: http://ms-identite-ins:8001/oauth2/jwks
+      JWT_AUDIENCE: platform-api
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      USE_MOCK_EXTERNAL: ${USE_MOCK_EXTERNAL:-true}
+      FRAUDE_AMO_BASE_URL: http://ms-facturation-amo:8002
+      EUREKA_ENABLED: "true"
+      EUREKA_URL: http://service-registry:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: ms-ia-fraude
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+    ports:
+      - "8003:8003"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8003/health', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [shn-net]
+    logging: *logging
+
+  ms-ia-fraude-kafka:
+    build:
+      context: .
+      dockerfile: ms-ia-fraude/Dockerfile
+    image: smart-health/ms-ia-fraude:local
+    container_name: ms-ia-fraude-kafka
+    restart: unless-stopped
+    depends_on:
+      fraude-db-init:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      FRAUDE_DATABASE_URL: "host=fraude-postgres port=5432 dbname=db_ia_fraude user=fraude"
+      PGPASSWORD: ${FRAUDE_POSTGRES_PASSWORD:?set FRAUDE_POSTGRES_PASSWORD in .env}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      USE_MOCK_EXTERNAL: ${USE_MOCK_EXTERNAL:-true}
+      KAFKA_GROUP_ID: ${FRAUDE_KAFKA_GROUP_ID:-ms-ia-fraude-demo}
+    command: ["python", "ms-ia-fraude/kafka_worker.py"]
+    networks: [shn-net]
+    logging: *logging
+
+  space-selector-ui:
+    build:
+      context: ./space-selector-ui
+      args:
+        VITE_GATEWAY_URL: http://${PUBLIC_HOST:-localhost}:8080
+        VITE_OIDC_CLIENT_ID: g1-portal
+        VITE_G1_PORTAL_URL: http://${PUBLIC_HOST:-localhost}:5173
+        VITE_G1_ADMIN_URL: http://${PUBLIC_HOST:-localhost}:5178
+        VITE_PHARMACY_SENTINEL_URL: http://${PUBLIC_HOST:-localhost}:5181
+        VITE_MACERT_SOC_URL: http://${PUBLIC_HOST:-localhost}:5176
+        VITE_MDP_PORTAL_URL: http://${PUBLIC_HOST:-localhost}:5180
+        # G3/G5 frontends not in this iteration.
+        VITE_SUPERVISION_URL: ${SUPERVISION_URL:-}
+        VITE_RECHERCHE_UI_URL: ${RECHERCHE_UI_URL:-}
+        VITE_G5_PORTAL_URL: ${G5_PORTAL_URL:-}
+    image: smart-health/space-selector-ui:local
+    container_name: space-selector-ui
+    restart: unless-stopped
+    ports:
+      - "5174:80"
+    networks: [shn-net]
+    logging: *logging
+
+  g1-portal-ui:
+    build:
+      context: ./g1-portal-ui
+      args:
+        VITE_SPACE_SELECTOR_URL: http://${PUBLIC_HOST:-localhost}:5174
+    image: smart-health/g1-portal-ui:local
+    container_name: g1-portal-ui
+    restart: unless-stopped
+    environment:
+      # Runtime nginx /api/ proxy target (container-to-container).
+      GATEWAY_URL: http://api-gateway:8080
+    ports:
+      - "5173:80"
+    networks: [shn-net]
+    logging: *logging
+
+  admin-ui:
+    build:
+      context: ./admin-ui
+      args:
+        VITE_GATEWAY_URL: http://${PUBLIC_HOST:-localhost}:8080
+        VITE_OIDC_CLIENT_ID: g1-admin
+        VITE_SPACE_SELECTOR_URL: http://${PUBLIC_HOST:-localhost}:5174
+    image: smart-health/admin-ui:local
+    container_name: admin-ui
+    restart: unless-stopped
+    ports:
+      - "5178:80"
+    networks: [shn-net]
+    logging: *logging
+
+  # ================================ GROUP 2 ==================================
+
+  pharmacy-db:
+    image: postgres:17
+    container_name: pharmacy-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pharmacy
+      POSTGRES_USER: pharmacy
+      POSTGRES_PASSWORD: ${PHARMACY_DB_PASSWORD:?set PHARMACY_DB_PASSWORD in .env}
+    volumes:
+      - pharmacy-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pharmacy -d pharmacy"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [shn-net]
+    logging: *logging
+
+  # Service name "pharmacy-api" is used by the pharmacy frontend nginx and by citizen.
+  pharmacy-api:
+    build:
+      context: ./ms-pharmacy-sentinel
+      dockerfile: Dockerfile
+    image: smart-health/ms-pharmacy-sentinel:local
+    container_name: ms-pharmacy-sentinel
+    restart: unless-stopped
+    depends_on:
+      pharmacy-db:
+        condition: service_healthy
+      service-registry:
+        condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      SERVER_PORT: "8004"
+      PHARMACY_DB_URL: jdbc:postgresql://pharmacy-db:5432/pharmacy
+      PHARMACY_DB_USER: pharmacy
+      PHARMACY_DB_PASSWORD: ${PHARMACY_DB_PASSWORD:?set PHARMACY_DB_PASSWORD in .env}
+      IDENTITY_ISSUER: http://${PUBLIC_HOST:-localhost}:8080
+      IDENTITY_JWK_SET_URI: http://ms-identite-ins:8001/oauth2/jwks
+      IDENTITY_TOKEN_URI: http://api-gateway:8080/oauth2/token
+      JWT_AUDIENCE: platform-api
+      PHARMACY_IDENTITY_URL: http://api-gateway:8080
+      PHARMACY_BILLING_URL: http://ms-facturation-amo:8002
+      PHARMACY_DPI_URL: http://ms-mdp-clinique:8012
+      PHARMACY_ASSIGNMENT_G1_CLIENT_ID: ms-pharmacy-sentinel
+      PHARMACY_ASSIGNMENT_G1_CLIENT_SECRET: ${SHARED_CLIENT_SECRET:?set SHARED_CLIENT_SECRET in .env}
+      PHARMACY_SENTINEL_SERVICE_CLIENT_SECRET: ${SHARED_CLIENT_SECRET:?set SHARED_CLIENT_SECRET in .env}
+      PHARMACY_INTEGRATION_API_TOKEN: ${PHARMACY_INTEGRATION_API_TOKEN:?set PHARMACY_INTEGRATION_API_TOKEN in .env}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      PHARMACY_DISPENSATION_PRIVATE_TOPIC: g2.dispensation.private.completed
+      PHARMACY_DISPENSATION_PUBLIC_TOPIC: g4.dispensation.public.completed
+      PHARMACY_TERRITORY_PROVIDER: registry
+      EUREKA_CLIENT_ENABLED: "true"
+      EUREKA_REGISTER_WITH_EUREKA: "true"
+      EUREKA_FETCH_REGISTRY: "true"
+      EUREKA_URL: http://service-registry:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: pharmacy-api
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+    ports:
+      - "8004:8004"
+    networks: [shn-net]
+    logging: *logging
+
+  pharmacy-web:
+    build:
+      context: ./ms-pharmacy-sentinel/frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_OAUTH_CLIENT_ID: pharmacy-sentinel
+        VITE_IDENTITY_GATEWAY_URL: http://${PUBLIC_HOST:-localhost}:8080
+        VITE_OAUTH_REDIRECT_URI: http://${PUBLIC_HOST:-localhost}:5181/auth/callback
+        VITE_OAUTH_POST_LOGOUT_REDIRECT_URI: http://${PUBLIC_HOST:-localhost}:5181/
+    image: smart-health/ms-pharmacy-sentinel-web:local
+    container_name: ms-pharmacy-sentinel-web
+    restart: unless-stopped
+    depends_on:
+      - pharmacy-api
+    ports:
+      - "5181:80"
+    networks: [shn-net]
+    logging: *logging
+
+  citizen-postgres:
+    image: pgvector/pgvector:pg16
+    container_name: citizen-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: citizen
+      POSTGRES_USER: citizen
+      POSTGRES_PASSWORD: ${CITIZEN_DB_PASSWORD:?set CITIZEN_DB_PASSWORD in .env}
+    volumes:
+      - citizen-pgdata:/var/lib/postgresql/data
+      - ./ms-citizen-multilingual/db/init.sql:/docker-entrypoint-initdb.d/01-citizen.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U citizen -d citizen"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [shn-net]
+    logging: *logging
+
+  ms-citizen-multilingual:
+    build:
+      context: ./ms-citizen-multilingual
+      dockerfile: Dockerfile
+    image: smart-health/ms-citizen-multilingual:local
+    container_name: ms-citizen-multilingual
+    restart: unless-stopped
+    depends_on:
+      citizen-postgres:
+        condition: service_healthy
+      pharmacy-api:
+        condition: service_started
+      service-registry:
+        condition: service_started
+    environment:
+      APP_NAME: ms-citizen-multilingual
+      ENVIRONMENT: ${ENVIRONMENT:-deployment}
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "8005"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      CORS_ALLOWED_ORIGINS: http://${PUBLIC_HOST:-localhost}:8090,http://${PUBLIC_HOST:-localhost}:5181
+      DATABASE_URL: postgresql://citizen:${CITIZEN_DB_PASSWORD:?set CITIZEN_DB_PASSWORD in .env}@citizen-postgres:5432/citizen
+      PHARMACY_SENTINEL_BASE_URL: http://pharmacy-api:8004
+      PHARMACY_SENTINEL_REQUEST_PATH: /api/v1/sentinel/pharmacy-integration-requests
+      PHARMACY_SENTINEL_ALERT_CANDIDATES_PATH: /api/v1/sentinel/pharmacy-integration/shortage-alert-candidates
+      PHARMACY_SENTINEL_API_TOKEN: ${PHARMACY_INTEGRATION_API_TOKEN:?set PHARMACY_INTEGRATION_API_TOKEN in .env}
+      PHARMACY_SENTINEL_TIMEOUT_SECONDS: "10"
+      AI_PROVIDER: ${AI_PROVIDER:-local-fallback}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-hashing}
+      NOTIFICATION_PROVIDER_MODE: ${NOTIFICATION_PROVIDER_MODE:-simulated}
+      OTP_LOG_CODES: ${OTP_LOG_CODES:-true}
+      EUREKA_ENABLED: "true"
+      EUREKA_URL: http://service-registry:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: ms-citizen-multilingual
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+    ports:
+      - "8005:8005"
+    networks: [shn-net]
+    logging: *logging
+
+  citizen-frontend:
+    build:
+      context: ./ms-citizen-multilingual/frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_G1_PORTAL_URL: http://${PUBLIC_HOST:-localhost}:5174
+    image: smart-health/ms-citizen-multilingual-frontend:local
+    container_name: ms-citizen-multilingual-frontend
+    restart: unless-stopped
+    depends_on:
+      - ms-citizen-multilingual
+    ports:
+      - "8090:80"
+    networks: [shn-net]
+    logging: *logging
+
+  # ================================ GROUP 4 ==================================
+  # The 4 backends are PULLED from Docker Hub (push them with scripts/push-g4-images.sh).
+  # The 3 frontends build here so PUBLIC_HOST applies.
+
+  mdp-mongo:
+    image: mongo:7
+    container_name: mdp-mongo
+    restart: unless-stopped
+    volumes:
+      - mdp-mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [shn-net]
+    logging: *logging
+
+  mdp-minio:
+    image: *minio-image
+    container_name: mdp-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY in .env}
+    volumes:
+      - mdp-minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [shn-net]
+    logging: *logging
+
+  mdp-minio-init:
+    image: *minio-image
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - mc alias set s4 http://mdp-minio:9000 "$$ROOT_USER" "$$ROOT_PASSWORD" && mc mb --ignore-existing "s4/$$BUCKET"
+    environment:
+      ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      ROOT_PASSWORD: ${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY in .env}
+      BUCKET: s4-dossiers
+    depends_on:
+      mdp-minio:
+        condition: service_healthy
+    networks: [shn-net]
+    logging: *logging
+
+  ms-mdp-clinique:
+    image: ${DOCKERHUB_NAMESPACE:-taha7486}/g4-ms-mdp-clinique:${IMAGE_TAG:-latest}
+    container_name: ms-mdp-clinique
+    restart: unless-stopped
+    depends_on:
+      mdp-mongo:
+        condition: service_healthy
+      mdp-minio-init:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+      service-registry:
+        condition: service_started
+    environment:
+      <<: *g4-platform
+      EUREKA_INSTANCE_HOSTNAME: ms-mdp-clinique
+      SPRING_PROFILES_ACTIVE: dev
+      MDP_DEV_TOKEN_MINT_ENABLED: "false"
+      SERVER_PORT: "8012"
+      SPRING_DATA_MONGODB_URI: mongodb://mdp-mongo:27017/mdp
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC_A: g4.dossier.research-consented
+      KAFKA_TOPIC_B: g5.discharge.finalized
+      KAFKA_TOPIC_C: g2.dispensation.private.completed,g4.dispensation.public.completed
+      MINIO_ENDPOINT: http://mdp-minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY in .env}
+      MINIO_BUCKET: s4-dossiers
+      MDP_MACERT_ENABLED: "true"
+      MACERT_EVENTS_URL: http://ms-macert-soc:8011/api/v1/macert/evenements
+      S4_SERVICE_CLIENT_ID: ms-mdp-clinique
+      S4_SERVICE_CLIENT_SECRET: ${SHARED_CLIENT_SECRET:?set SHARED_CLIENT_SECRET in .env}
+    ports:
+      - "8012:8012"
+    networks: [shn-net]
+    logging: *logging
+
+  mdp-portal:
+    build:
+      context: ./ms-mdp-clinique/portal
+      args:
+        VITE_OIDC_AUTHORITY: http://${PUBLIC_HOST:-localhost}:8080
+        VITE_OIDC_CLIENT_ID: mdp-portal
+        VITE_OIDC_SCOPE: ${VITE_OIDC_SCOPE:-}
+    image: smart-health/mdp-portal:local
+    container_name: mdp-portal
+    restart: unless-stopped
+    depends_on:
+      ms-mdp-clinique:
+        condition: service_started
+    ports:
+      - "5180:80"
+    networks: [shn-net]
+    logging: *logging
+
+  ai-grc-postgres:
+    image: postgres:16
+    container_name: ai-grc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ai_grc
+      POSTGRES_USER: ai_grc
+      POSTGRES_PASSWORD: ${AI_GRC_DB_PASSWORD:?set AI_GRC_DB_PASSWORD in .env}
+    volumes:
+      - ai-grc-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks: [shn-net]
+    logging: *logging
+
+  ms-ai-grc:
+    image: ${DOCKERHUB_NAMESPACE:-taha7486}/g4-ms-ai-grc:${IMAGE_TAG:-latest}
+    container_name: ms-ai-grc
+    restart: unless-stopped
+    depends_on:
+      ai-grc-postgres:
+        condition: service_healthy
+      service-registry:
+        condition: service_started
+    environment:
+      <<: *g4-platform
+      EUREKA_INSTANCE_HOSTNAME: ms-ai-grc
+      SERVER_PORT: "8009"
+      DB_URL: jdbc:postgresql://ai-grc-postgres:5432/ai_grc
+      DB_USERNAME: ai_grc
+      DB_PASSWORD: ${AI_GRC_DB_PASSWORD:?set AI_GRC_DB_PASSWORD in .env}
+      DOCS_PUBLIC: "false"
+    ports:
+      - "8009:8009"
+    networks: [shn-net]
+    logging: *logging
+
+  cert-postgres:
+    image: postgres:16
+    container_name: cert-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: certification_dm_ia
+      POSTGRES_USER: certification_dm_ia_app
+      POSTGRES_PASSWORD: ${CERT_DB_PASSWORD:?set CERT_DB_PASSWORD in .env}
+    volumes:
+      - cert-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks: [shn-net]
+    logging: *logging
+
+  cert-minio:
+    image: *minio-image
+    container_name: cert-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY in .env}
+    volumes:
+      - cert-minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [shn-net]
+    logging: *logging
+
+  ms-certification-dm-ia:
+    image: ${DOCKERHUB_NAMESPACE:-taha7486}/g4-ms-certification-dm-ia:${IMAGE_TAG:-latest}
+    container_name: ms-certification-dm-ia
+    restart: unless-stopped
+    depends_on:
+      cert-postgres:
+        condition: service_healthy
+      cert-minio:
+        condition: service_healthy
+      service-registry:
+        condition: service_started
+    environment:
+      <<: *g4-platform
+      EUREKA_INSTANCE_HOSTNAME: ms-certification-dm-ia
+      EUREKA_ENABLED: "true"
+      SERVER_PORT: "8010"
+      DB_URL: jdbc:postgresql://cert-postgres:5432/certification_dm_ia
+      DB_USER: certification_dm_ia_app
+      DB_PASSWORD: ${CERT_DB_PASSWORD:?set CERT_DB_PASSWORD in .env}
+      JWKS_URI: http://ms-identite-ins:8001/oauth2/jwks
+      JWT_ISSUER: http://${PUBLIC_HOST:-localhost}:8080
+      MINIO_ENDPOINT: http://cert-minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY in .env}
+      S1_BASE_URL: http://ms-ai-grc:8009
+      S3_BASE_URL: http://ms-macert-soc:8011
+      S2_CLIENT_ID: ms-certification-dm-ia
+      S2_CLIENT_SECRET: ${SHARED_CLIENT_SECRET:?set SHARED_CLIENT_SECRET in .env}
+      S2_ENCRYPTION_KEY: ${S2_ENCRYPTION_KEY:?set S2_ENCRYPTION_KEY in .env}
+    ports:
+      - "8010:8010"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8010/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks: [shn-net]
+    logging: *logging
+
+  macert-postgres:
+    image: postgres:16
+    container_name: macert-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: macert_soc
+      POSTGRES_USER: macert
+      POSTGRES_PASSWORD: ${MACERT_DB_PASSWORD:?set MACERT_DB_PASSWORD in .env}
+      TZ: UTC
+    volumes:
+      - macert-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [shn-net]
+    logging: *logging
+
+  ms-macert-soc:
+    image: ${DOCKERHUB_NAMESPACE:-taha7486}/g4-ms-macert-soc:${IMAGE_TAG:-latest}
+    container_name: ms-macert-soc
+    restart: unless-stopped
+    depends_on:
+      macert-postgres:
+        condition: service_healthy
+      service-registry:
+        condition: service_started
+    environment:
+      <<: *g4-platform
+      EUREKA_INSTANCE_HOSTNAME: ms-macert-soc
+      SERVER_PORT: "8011"
+      DB_URL: jdbc:postgresql://macert-postgres:5432/macert_soc
+      DB_USERNAME: macert
+      DB_PASSWORD: ${MACERT_DB_PASSWORD:?set MACERT_DB_PASSWORD in .env}
+      IDENTITY_BASE_URL: http://api-gateway:8080
+      MACERT_CLIENT_ID: ms-macert-soc
+      MACERT_CLIENT_SECRET: ${SHARED_CLIENT_SECRET:?set SHARED_CLIENT_SECRET in .env}
+      MACERT_SCOPE_COMPTES: comptes.lecture
+      MACERT_STUBS_ENABLED: "false"
+      S1_BASE_URL: http://ms-ai-grc:8009
+      S2_BASE_URL: http://ms-certification-dm-ia:8010
+      S4_BASE_URL: http://ms-mdp-clinique:8012
+    volumes:
+      - macert-attachments:/app/data/pieces-jointes
+    ports:
+      - "8011:8011"
+    networks: [shn-net]
+    logging: *logging
+
+  macert-front:
+    build:
+      context: ./ms-macert-soc/ui
+      args:
+        VITE_G1_AUTHORIZE_URL: http://${PUBLIC_HOST:-localhost}:8080/oauth2/authorize
+        VITE_G1_REDIRECT_URI: http://${PUBLIC_HOST:-localhost}:5176/auth/callback
+        VITE_G1_CLIENT_ID: macert-soc
+    image: smart-health/macert-front:local
+    container_name: macert-front
+    restart: unless-stopped
+    environment:
+      # Runtime nginx proxy of /api/v1/macert/ and /oauth2/ to the gateway (container-to-container).
+      GATEWAY_URL: http://api-gateway:8080
+    ports:
+      - "5176:80"
+    networks: [shn-net]
+    logging: *logging
+
+  g4-governance-ui:
+    build:
+      context: ./g4-governance-ui
+      args:
+        VITE_G1_ISSUER: http://${PUBLIC_HOST:-localhost}:8080
+        VITE_G1_CLIENT_ID: g1-portal
+        VITE_G1_REDIRECT_URI: http://${PUBLIC_HOST:-localhost}:5175/auth/callback
+        VITE_G1_LOGOUT_REDIRECT_URI: http://${PUBLIC_HOST:-localhost}:5175/
+        VITE_G1_TOKEN_ENDPOINT: /oauth2/token
+        VITE_G1_REVOKE_ENDPOINT: /oauth2/revoke
+    image: smart-health/g4-governance-ui:local
+    container_name: g4-governance-ui
+    restart: unless-stopped
+    depends_on:
+      ms-ai-grc:
+        condition: service_started
+      ms-certification-dm-ia:
+        condition: service_started
+    environment:
+      GATEWAY_URL: http://api-gateway:8080
+    ports:
+      - "5175:80"
+    networks: [shn-net]
+    logging: *logging
+
+networks:
+  shn-net:
+    name: shn-net
+    driver: bridge
+
+volumes:
+  identity-mysql-data:
+  kafka-broker-data:
+  facturation-postgres-data:
+  fraude-postgres-data:
+  pharmacy-data:
+  citizen-pgdata:
+  mdp-mongo-data:
+  mdp-minio-data:
+  ai-grc-postgres-data:
+  cert-postgres-data:
+  cert-minio-data:
+  macert-postgres-data:
+  macert-attachments:

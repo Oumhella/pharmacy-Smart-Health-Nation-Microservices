@@ -1,0 +1,61 @@
+{
+  "id": "cons-900",
+  "patient_id": "pat-900",
+  "status": "finished",
+  "class": "AMB",
+  "type": "Consultation de médecine générale",
+  "motif": "Contrôle de la tension artérielle",
+  "startDate": "2026-11-20T09:00:00+01:00",
+  "endDate": "2026-11-20T09:25:00+01:00",
+  "doctor": {
+    "inpe": "INPE-000001",
+    "nom": "Bennani",
+    "prenom": "Youssef",
+    "specialite": "Médecine générale"
+  },
+  "organization": {
+    "id": "CHU-FES-01",
+    "nom": "CHU Hassan II Fès",
+    "type": "hospital"
+  },
+  "observations": [
+    {
+      "id": "obs-cons900-01",
+      "code": "8867-4",
+      "display": "Heart rate",
+      "category": "vital-signs",
+      "value": 72,
+      "unit": "/min",
+      "dateTime": "2026-11-20T09:05:00+01:00"
+    },
+    {
+      "id": "obs-cons900-02",
+      "code": "85354-9",
+      "display": "Blood pressure panel",
+      "category": "vital-signs",
+      "value": "140/90",
+      "unit": "mmHg",
+      "dateTime": "2026-11-20T09:06:00+01:00"
+    }
+  ],
+  "diagnoses": [
+    { "code": "I10", "text": "Hypertension artérielle", "rank": 1 }
+  ],
+  "procedures": [],
+  "prescriptions": [
+    {
+      "id": "pres-900",
+      "medicament": "Amlodipine 5 mg, comprimé",
+      "atc_code": "C08CA01",
+      "posologie": "1 comprimé par jour le matin",
+      "quantite": 30,
+      "unite": "comprimé",
+      "repeats": 2,
+      "validityStart": "2026-11-20",
+      "validityEnd": "2027-02-20",
+      "status": "active",
+      "dispensations": []
+    }
+  ],
+  "attached_documents": []
+}

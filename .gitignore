@@ -1,6 +1,8 @@
 # Environnements & Secrets
 .env
 *.env.local
+*.env.reel
+*.env.development
 
 # Python
 __pycache__/
@@ -23,6 +25,11 @@ target/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Scratch, editor caches & backup copies (never commit)
+/tmp/
+.ipynb_checkpoints/
+.style-backup/
 
 ms-entrepot-omop/data/generated/
 ms-entrepot-omop/data/generated_600*/

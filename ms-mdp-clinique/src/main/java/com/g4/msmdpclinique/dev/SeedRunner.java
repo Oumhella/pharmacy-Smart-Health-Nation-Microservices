@@ -51,7 +51,14 @@ public class SeedRunner implements ApplicationRunner {
         seedPatient("seed/class-alami-patient.json");
         seedPatient("seed/class-tazi-patient.json");
         seedPatient("seed/class-mansouri-patient.json");
-        Consultation consultation = read("seed/salma-consultation.json", Consultation.class);
+        // The demo patient under G1's identity (CIN CD789012): same ids the verify/ and demo/ scripts rebuild.
+        seedPatient("seed/benali-patient.json");
+        seedConsultation("seed/salma-consultation.json");
+        seedConsultation("seed/benali-consultation.json");
+    }
+
+    private void seedConsultation(String resource) throws IOException {
+        Consultation consultation = read(resource, Consultation.class);
         if (!consultations.existsById(consultation.id())) {
             consultations.insert(consultation);
             log.info("Seeded consultation {}", consultation.id());

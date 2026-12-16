@@ -1,8 +1,8 @@
 # G4 deployment (shared deployment plan): G4's LXC 172.16.1.224 on node pve-g4.
 #   ms-ai-grc :8009   ms-certification-dm-ia :8010   ms-macert-soc :8011   ms-mdp-clinique :8012
-#   mdp-portal :5174  macert-front :5176          (+ their databases and MinIO, not published)
-# The control plane (registry 172.16.1.241, gateway 172.16.1.242, identity 172.16.1.243, Kafka 172.16.1.244)
-# is deploy-compose.control.yml, run by G1. Kafka topics are created by G1 (this file creates none).
+#   mdp-portal :5174  g4-governance-ui :5175         macert-front :5176     (+ their databases and MinIO, not published)
+# The control plane (Eureka :8761, gateway :8080, identity :8001, Kafka :9092) is ONE machine, 172.16.1.241,
+# run by G1 (deploy-compose.control.yml). Kafka topics are created by G1 (this file creates none).
 #
 # On the G4 LXC, from the repository root:
 #   cp deploy-g4.env.example .env          # then fill in the secrets (see that file)
@@ -32,8 +32,8 @@ x-platform: &platform
   EUREKA_URL: ${EUREKA_URL:-http://172.16.1.241:8761/eureka/}
   EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: ${EUREKA_URL:-http://172.16.1.241:8761/eureka/}
   # Token issuer = the gateway's public URL; the public keys are fetched from identity.
-  IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://172.16.1.242:8080}
-  IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://172.16.1.243:8001/oauth2/jwks}
+  IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://172.16.1.241:8080}
+  IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://172.16.1.241:8001/oauth2/jwks}
 
 services:
 
@@ -99,8 +99,8 @@ services:
       SERVER_PORT: 8012
       SPRING_DATA_MONGODB_URI: mongodb://mdp-mongo:27017/mdp
       IDENTITY_AUDIENCE: platform-api
-      IDENTITY_TOKEN_URI: ${IDENTITY_TOKEN_URI:-http://172.16.1.242:8080/oauth2/token}
-      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-172.16.1.244:9092}
+      IDENTITY_TOKEN_URI: ${IDENTITY_TOKEN_URI:-http://172.16.1.241:8080/oauth2/token}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-172.16.1.241:9092}
       KAFKA_TOPIC_A: g4.dossier.research-consented
       KAFKA_TOPIC_B: g5.discharge.finalized
       KAFKA_TOPIC_C: g2.dispensation.private.completed,g4.dispensation.public.completed
@@ -122,7 +122,7 @@ services:
     build:
       context: ./ms-mdp-clinique/portal
       args:
-        VITE_OIDC_AUTHORITY: ${GATEWAY_URL:-http://172.16.1.242:8080}
+        VITE_OIDC_AUTHORITY: ${GATEWAY_URL:-http://172.16.1.241:8080}
         VITE_OIDC_CLIENT_ID: mdp-portal
         VITE_OIDC_SCOPE: ${VITE_OIDC_SCOPE:-}
     image: smart-health/mdp-portal:${IMAGE_TAG:-latest}
@@ -226,8 +226,8 @@ services:
       DB_URL: jdbc:postgresql://cert-postgres:5432/certification_dm_ia
       DB_USER: certification_dm_ia_app
       DB_PASSWORD: ${CERT_DB_PASSWORD:?set CERT_DB_PASSWORD in .env}
-      JWKS_URI: ${IDENTITY_JWK_SET_URI:-http://172.16.1.243:8001/oauth2/jwks}
-      JWT_ISSUER: ${IDENTITY_ISSUER:-http://172.16.1.242:8080}
+      JWKS_URI: ${IDENTITY_JWK_SET_URI:-http://172.16.1.241:8001/oauth2/jwks}
+      JWT_ISSUER: ${IDENTITY_ISSUER:-http://172.16.1.241:8080}
       JWT_AUDIENCE: platform-api
       MINIO_ENDPOINT: http://cert-minio:9000
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
@@ -236,7 +236,7 @@ services:
       S1_BASE_URL: http://ms-ai-grc:8009
       S3_BASE_URL: http://ms-macert-soc:8011
       # Service token (client_credentials) used to send decisions to S3.
-      IDENTITY_TOKEN_URI: ${IDENTITY_TOKEN_URI:-http://172.16.1.242:8080/oauth2/token}
+      IDENTITY_TOKEN_URI: ${IDENTITY_TOKEN_URI:-http://172.16.1.241:8080/oauth2/token}
       S2_CLIENT_ID: ms-certification-dm-ia
       S2_CLIENT_SECRET: ${S2_CLIENT_SECRET:?set S2_CLIENT_SECRET in .env (from G1)}
       S2_ENCRYPTION_KEY: ${S2_ENCRYPTION_KEY:?set S2_ENCRYPTION_KEY in .env (openssl rand -base64 32)}
@@ -287,7 +287,7 @@ services:
       DB_PASSWORD: ${MACERT_DB_PASSWORD:?set MACERT_DB_PASSWORD in .env}
       JWT_AUDIENCE: platform-api
       # Service token and read-only account lookups (G1), through the gateway like the token issuer.
-      IDENTITY_BASE_URL: ${IDENTITY_ISSUER:-http://172.16.1.242:8080}
+      IDENTITY_BASE_URL: ${IDENTITY_ISSUER:-http://172.16.1.241:8080}
       MACERT_CLIENT_ID: ms-macert-soc
       MACERT_CLIENT_SECRET: ${MACERT_CLIENT_SECRET:?set MACERT_CLIENT_SECRET in .env (from G1)}
       MACERT_SCOPE_COMPTES: comptes.lecture
@@ -306,17 +306,43 @@ services:
     build:
       context: ./ms-macert-soc/ui
       args:
-        VITE_G1_AUTHORIZE_URL: ${GATEWAY_URL:-http://172.16.1.242:8080}/oauth2/authorize
+        VITE_G1_AUTHORIZE_URL: ${GATEWAY_URL:-http://172.16.1.241:8080}/oauth2/authorize
         VITE_G1_REDIRECT_URI: http://${G4_HOST:-172.16.1.224}:5176/auth/callback
         VITE_G1_CLIENT_ID: macert-soc
     image: smart-health/macert-front:${IMAGE_TAG:-latest}
     container_name: macert-front
     restart: unless-stopped
     environment:
-      GATEWAY_URL: ${GATEWAY_URL:-http://172.16.1.242:8080}
+      GATEWAY_URL: ${GATEWAY_URL:-http://172.16.1.241:8080}
     ports:
       # http://172.16.1.224:5176/auth/callback is registered for macert-soc (MACERT_FRONT_REDIRECT_URIS).
       - "5176:80"
+    logging: *logging
+
+  # S1 (ms-ai-grc) + S2 (ms-certification-dm-ia) governance UI (login client g1-portal).
+  g4-governance-ui:
+    build:
+      context: ./g4-governance-ui
+      args:
+        VITE_G1_ISSUER: ${GATEWAY_URL:-http://172.16.1.241:8080}
+        VITE_G1_CLIENT_ID: ${GOVERNANCE_CLIENT_ID:-g1-portal}
+        VITE_G1_REDIRECT_URI: http://${G4_HOST:-172.16.1.224}:5175/auth/callback
+        VITE_G1_LOGOUT_REDIRECT_URI: http://${G4_HOST:-172.16.1.224}:5175/
+        VITE_G1_TOKEN_ENDPOINT: /oauth2/token
+        VITE_G1_REVOKE_ENDPOINT: /oauth2/revoke
+    image: smart-health/g4-governance-ui:${IMAGE_TAG:-latest}
+    container_name: g4-governance-ui
+    restart: unless-stopped
+    depends_on:
+      ms-ai-grc:
+        condition: service_started
+      ms-certification-dm-ia:
+        condition: service_started
+    environment:
+      GATEWAY_URL: ${GATEWAY_URL:-http://172.16.1.241:8080}
+    ports:
+      # http://172.16.1.224:5175/auth/callback must be in G1's redirect URIs (g1-portal) and gateway CORS.
+      - "5175:80"
     logging: *logging
 
 volumes:

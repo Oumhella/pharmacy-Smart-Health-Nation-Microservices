@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { decodeJwtUser, type AuthUser } from './jwt';
+import { sha256 } from './sha256';
 
 const ACCESS_TOKEN_KEY = 'g1_access_token';
 const REFRESH_TOKEN_KEY = 'g1_refresh_token';
@@ -63,9 +64,12 @@ function randomBase64Url(byteCount: number): string {
 }
 
 async function createCodeChallenge(verifier: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  const data = new TextEncoder().encode(verifier);
+  const bytes = globalThis.crypto?.subtle
+    ? new Uint8Array(await crypto.subtle.digest('SHA-256', data))
+    : sha256(data);
   let binary = '';
-  new Uint8Array(digest).forEach((byte) => { binary += String.fromCharCode(byte); });
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 

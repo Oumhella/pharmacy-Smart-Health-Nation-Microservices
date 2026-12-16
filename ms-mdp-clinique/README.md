@@ -370,7 +370,7 @@ Trois patients de test communs à la classe (`seed/mysql/01-identite-ins-demo.sq
 | `pat-ins-66310982` | `INS-MA-2026-66310982` | Tazi Karim |
 | `pat-ins-55901122` | `INS-MA-2026-55901122` | Mansouri Nadia |
 
-La quatrième, Benali Salma (`INS-MA-2026-77120345`), n'est pas dans le seed : les scripts `verify/` et `demo/` la créent (`pat-900`).
+La quatrième, Benali Salma (`INS-MA-2026-77120345`, CIN `CD789012`), est aussi dans le seed (`pat-900`, consultation `cons-900`, sans fichier MinIO).
 
 La couverture AMO (`Patient.insurance`) appartient à S4 : elle n'est pas lue depuis `ms-identite-ins`, et tout dossier patient doit la contenir.
 
@@ -418,6 +418,3 @@ La liste des variables d'environnement, avec leurs valeurs par défaut, est dans
 | [`scenarios.md`](scenarios.md) | Scénarios de bout en bout |
 | [`USI_Project_Truth.md`](USI_Project_Truth.md) | Décisions inter-groupes |
 | [`BACKLOG.md`](BACKLOG.md) | État actuel, points ouverts avec les autres groupes |
-| [`verify/README.md`](verify/README.md) | Vérifications de bout en bout en local |
-| [`demo/README.md`](demo/README.md) | Vidéos de démonstration du groupe G4 : ce qu'elles montrent et comment les relancer (en anglais) |
-| [`demo/RUNBOOK.md`](demo/RUNBOOK.md) | Déroulé clic par clic de chaque prise (en anglais) |

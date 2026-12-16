@@ -6,6 +6,7 @@
  * fermeture de l'onglet. Le jeton d'accès (15 min) est renouvelé 60 s avant son expiration.
  */
 import { CONFIG } from "./config";
+import { sha256 } from "./sha256";
 
 const CLE_SESSION = "macert.session";
 const CLE_PKCE = "macert.pkce";
@@ -34,8 +35,11 @@ const base64url = (octets: Uint8Array) =>
 const aleatoire = (n: number) => base64url(crypto.getRandomValues(new Uint8Array(n)));
 
 export async function challengeS256(verifier: string) {
-  const empreinte = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-  return base64url(new Uint8Array(empreinte));
+  const data = new TextEncoder().encode(verifier);
+  const empreinte = globalThis.crypto?.subtle
+    ? new Uint8Array(await crypto.subtle.digest("SHA-256", data))
+    : sha256(data);
+  return base64url(empreinte);
 }
 
 export function decoderClaims(jeton: string): Claims {
